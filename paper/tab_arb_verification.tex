@@ -1,0 +1,30 @@
+\begin{table}[t]
+\centering
+\caption{Published compiled-kernel PTX/SASS audit records (\texttt{sm\_80} and \texttt{sm\_90}), host-side bound-path rounding audit, mutant batteries, rigorous $\ge 266$-bit CPU Arb Stokes catalog completeness ($R \le 96$ and full catalog $R \le 128$), complete CPU all-orbit PDE residual verification feeding $Y_0$, and sampled zero-GPU CPU Arb checks across all five \texttt{sm\_80} points plus the \texttt{sm\_90} $\ReNum_P = 2048$ full-closure run (zero heuristic tolerances on theorem bounds; $10^{-50}$ threshold on finite-radius $\VG$ spot checks). Global dense operator norms, strain and coercivity bounds rest on the closed-source directed-rounding GPU engine and are not recomputed on CPU; public consumers audit sampled matrix entries, inspect the published PTX/SASS classification records, and run the kernel soundness and mutant batteries (Section~\ref{sec:gpu_arb}).}
+\label{tab:arb_verification}
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\begin{tabular}{@{} >{\raggedright\arraybackslash}p{0.255\textwidth} >{\raggedright\arraybackslash}p{0.445\textwidth} >{\raggedright\arraybackslash}p{0.255\textwidth} @{}}
+\toprule
+Verification layer & Scope & Result \\
+\midrule
+Published PTX/SASS records (\texttt{sm\_80} / \texttt{sm\_90}) & 50/50 and 50/50 kernels, 0 excluded & 0 PTX \texttt{fma}, 0 non-MUFU \texttt{DFMA}, 0 \texttt{FFMA} \\
+Published \texttt{DADD.RN}/\texttt{DMUL.RN} & 176/239 (\texttt{sm\_80}), 176/239 (\texttt{sm\_90}) & 0 unclassified by kernel/window audit \\
+Host-side bound-path floating-point ops & All host tensor/scalar ops in bound paths (Sec.\ \ref{sec:gpu_arb}) & Outward-rounded or compensated RN w/ explicit error bound \\
+Directed-rounding \& subnormal checks & \texttt{sm\_80} and \texttt{sm\_90} batteries (incl.\ $10^{-320}$ Ozaki-II, $e^{-780}$, $\ge 16$ trig extrema/arch) & 0 violations (0 subnormal) \\
+Envelope-sign mutants (\texttt{-DMUTANT\_ENVELOPE\_SIGN}) & 5 pipe suites + shared Conv3D (\texttt{sm\_80} and \texttt{sm\_90}) & 52/52 (100\%) on both archs \\
+RO mutants (\texttt{-DMUTANT\_ROUNDING\_ONLY}) & \texttt{sm\_80} \& \texttt{sm\_90}: 40 point + 8 interval fixtures across 5 pipe suites + shared Conv3D & 48/48 (\texttt{sm\_80}), 48/48 (\texttt{sm\_90}) \\
+Exact $\VG$ membership (596 $\bar{u}$ \& 579 $u_0$ orbits) & $r=1$ no-slip, $\divop u=0$ at 3 interior radii ($10^{-50}$ threshold), $\mathcal{G}$ reality (pole reg.\ algebraic) & $|u(1)|\le 3.5 \times 10^{-83}$, $|\divop u|\le 6.7 \times 10^{-63}$ \\
+Bessel--Stokes catalog completeness ($R \le 96$) & $\ge 266$-bit Arb across 1{,}040 conservative-$m{-}1$ sectors (459{,}817 cells; $\gamma\cap\lambda$ IVT) & 38{,}832 real modes, 0 undecided, 0 missed, 0 dup. \\
+Bessel--Stokes catalog completeness ($R \le 128$) & $\ge 266$-bit Arb across 1{,}821 conservative-$m{-}1$ sectors (948{,}578 cells; $\gamma\cap\lambda$ IVT) & 92{,}946 real modes, 0 undecided, 0 missed, 0 dup. \\
+Complete CPU all-orbit PDE residual (feeds $Y_0$) & All 2{,}703 orbits/pt (176 Gauss nodes, outward 2D FFT, 409--505 Arb witnesses) & 5/5 pts close; field mutant fails \\
+GPU residual spot-check comparison & 192 orbits (97 witnesses + 95 Poincare across 6 runs) & 0 violations (comparison only) \\
+Bessel--Stokes IVT root re-verification & Sampled modes reconstructed in $\ge 266$-bit Arb (exact Lommel norm) & 1{,}791 distinct roots (3{,}462 evals), 0 failures \\
+Sampled Jacobian evaluations (SHA-seeded, $m\ge 3, k\ge 1$) & 720 evals ((16 nz + 8 small/zero)/block $\times$ 5 blocks $\times$ 6 runs; 240 small/zero; 715 distinct coords, 144 distinct core $L_{cc}$ rows; 617 w/ $m\ge 3, k\ge 1$) & 0 violations \\
+Sampled far-tail upper bounds (Regions B \& A) & 192 pairs (96 Region B $Q_{\mathrm{up}}$ + 96 Region A exact Cheb.\ Gram; max/small/med/rand + 24 zero) & 0 violations \\
+Sampled full-core $\mathrm{cap}_{\mathrm{sq}}$ lower bounds & 36 groups (6/pt $\times$ 6 runs; sizes 40--152, incl.\ $>40$) & 0 violations (\texttt{sm\_80} \& \texttt{sm\_90}) \\
+Sampled $(I_c - A_c L_{cc,\mathrm{mid}})$, $L_{cc}$ cols \& $A_c$ rows & 2{,}304 $E_{cc}$ evals (256 struct.\ + 128 disjoint rand.\ coords $\times$ 6 runs; width 20,662), 1{,}440 $L_{cc}$ col entries vs.\ Arb Jac., 288 $A_c$ row 2-norms $\le \|A_c\|_2$ & 0 violations \\
+Exact augmented theorem assembly ($\gamma_c = 1/2$, $\mathrm{pin\_res} = 0$) & CPU $\|F\|_{V^*}$, $c_{\mathrm{far,ub}}$, $D_{\mathrm{mask}}$, $Q_3$ PD, $K_0, Y_0, Z_1, Z_2, \Delta>0, p(r^*)<0, p(r_+^{\mathrm{arch}})<0$ & 5/5 \texttt{sm\_80} + \texttt{sm\_90} full closure ($\le 0.65$\,ppm on 9 GPU blocks) \\
+\bottomrule
+\end{tabular}
+\end{table}

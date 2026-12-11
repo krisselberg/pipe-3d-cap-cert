@@ -1,0 +1,455 @@
+{
+  "arch": "sm_80",
+  "nvcc_flags": "-O3 --fmad=false -prec-div=true -prec-sqrt=true -arch=sm_80 -Isrc -Xcompiler -fPIC -shared",
+  "total_kernels_audited": 50,
+  "excluded_kernels": [],
+  "ptx_fma_f64_count": 0,
+  "ptx_fma_f32_count": 0,
+  "ptx_sqrt_rp_f64_count": 25,
+  "ptx_div_rm_f64_count": 37,
+  "ptx_div_rp_f64_count": 37,
+  "DADD_RP_count": 1269,
+  "DADD_RM_count": 889,
+  "DADD_RN_count": 176,
+  "DMUL_RP_count": 3762,
+  "DMUL_RM_count": 3621,
+  "DMUL_RN_count": 239,
+  "total_DFMA_all_kernels": 144,
+  "dfma_in_dsqrt_ru_mufu_rsq": 104,
+  "dfma_in_ddiv_r_mufu_rcp64h": 40,
+  "dfma_outside_mufu_window_count": 0,
+  "all_kernels_FFMA_count": 0,
+  "bare_ldexp_call_count": 0,
+  "rn_kernels_classified_count": 27,
+  "unexplained_rn_in_bound_path_count": 0,
+  "unexplained_rn_details": [],
+  "rn_by_kernel": {
+    "_Z21midrad_2d_prep_kerneliiiPKdS0_S0_S0_PdS1_S1_": {
+      "DADD_RN": 2,
+      "DMUL_RN": 8,
+      "rn_in_mufu_window": 3,
+      "rn_exact_neg": 0,
+      "rn_outside_mufu": 7,
+      "DADD_RP": 5,
+      "DADD_RM": 0,
+      "DMUL_RP": 2,
+      "DMUL_RM": 0,
+      "classification": [
+        "div_sqrt_mufu_emulation",
+        "midpoint_split_only"
+      ]
+    },
+    "_Z33pipe3d_fartail_nodal_batch_kerneliiiiPKiS0_PKdS0_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_Pd": {
+      "DADD_RN": 2,
+      "DMUL_RN": 0,
+      "rn_in_mufu_window": 0,
+      "rn_exact_neg": 2,
+      "rn_outside_mufu": 0,
+      "DADD_RP": 33,
+      "DADD_RM": 22,
+      "DMUL_RP": 108,
+      "DMUL_RM": 88,
+      "classification": [
+        "exact_unary_negation_negRZ"
+      ]
+    },
+    "_Z26pipe3d_fartail_core_kerneliiiiiiiddiPKiS0_PKdS0_S2_S0_S0_S0_S0_S0_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S0_S2_S2_S2_S2_S2_S2_Pd": {
+      "DADD_RN": 3,
+      "DMUL_RN": 1,
+      "rn_in_mufu_window": 0,
+      "rn_exact_neg": 3,
+      "rn_outside_mufu": 1,
+      "DADD_RP": 155,
+      "DADD_RM": 144,
+      "DMUL_RP": 620,
+      "DMUL_RM": 600,
+      "classification": [
+        "exact_unary_negation_negRZ",
+        "exact_dyadic_wavenumber_scaling"
+      ]
+    },
+    "_Z34build_pipe3d_jacobian_fused_kerneliiiiiiiddiiPKiS0_PKdS0_S0_S0_S0_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S0_S0_S0_S0_S0_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S0_PdS3_S3_S3_": {
+      "DADD_RN": 2,
+      "DMUL_RN": 3,
+      "rn_in_mufu_window": 0,
+      "rn_exact_neg": 1,
+      "rn_outside_mufu": 4,
+      "DADD_RP": 137,
+      "DADD_RM": 135,
+      "DMUL_RP": 544,
+      "DMUL_RM": 544,
+      "classification": [
+        "exact_unary_negation_negRZ",
+        "midpoint_split_only",
+        "exact_dyadic_wavenumber_scaling"
+      ]
+    },
+    "_Z31ozaki2_store_midrad_tile_kerneliiiiPKdS0_S0_dPdS1_": {
+      "DADD_RN": 1,
+      "DMUL_RN": 2,
+      "rn_in_mufu_window": 0,
+      "rn_exact_neg": 0,
+      "rn_outside_mufu": 3,
+      "DADD_RP": 3,
+      "DADD_RM": 0,
+      "DMUL_RP": 1,
+      "DMUL_RM": 0,
+      "classification": [
+        "exact_u128_pow2_limb_scale"
+      ]
+    },
+    "_Z33stokes_exact_far_tail_cheb_kerneliiiddPKiS0_S0_PKdS2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_Pd": {
+      "DADD_RN": 1,
+      "DMUL_RN": 6,
+      "rn_in_mufu_window": 0,
+      "rn_exact_neg": 0,
+      "rn_outside_mufu": 7,
+      "DADD_RP": 28,
+      "DADD_RM": 18,
+      "DMUL_RP": 92,
+      "DMUL_RM": 76,
+      "classification": [
+        "exact_dyadic_wavenumber_scaling"
+      ]
+    },
+    "_Z33stokes_exact_far_tail_core_kerneliiiiiidddiPKiS0_S0_S0_S0_S0_PKdS2_S0_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S0_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_Pd": {
+      "DADD_RN": 3,
+      "DMUL_RN": 8,
+      "rn_in_mufu_window": 0,
+      "rn_exact_neg": 2,
+      "rn_outside_mufu": 9,
+      "DADD_RP": 172,
+      "DADD_RM": 162,
+      "DMUL_RP": 712,
+      "DMUL_RM": 696,
+      "classification": [
+        "exact_unary_negation_negRZ",
+        "exact_dyadic_wavenumber_scaling"
+      ]
+    },
+    "_Z34build_nagata3d_jacobian_blk_kerneliiiiiiidddPKiS0_PKdS2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S0_S0_S0_S0_S0_S2_S2_S0_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S0_S0_S0_PdS3_S3_S3_": {
+      "DADD_RN": 3,
+      "DMUL_RN": 5,
+      "rn_in_mufu_window": 0,
+      "rn_exact_neg": 2,
+      "rn_outside_mufu": 6,
+      "DADD_RP": 76,
+      "DADD_RM": 74,
+      "DMUL_RP": 366,
+      "DMUL_RM": 366,
+      "classification": [
+        "exact_unary_negation_negRZ",
+        "midpoint_split_only",
+        "exact_dyadic_wavenumber_scaling"
+      ]
+    },
+    "_Z31ozaki2_crt_finalize_tile_kerneliiiiPKmS0_PKiS2_PKdS4_S4_S4_S4_S4_PdS5_": {
+      "DADD_RN": 2,
+      "DMUL_RN": 3,
+      "rn_in_mufu_window": 0,
+      "rn_exact_neg": 2,
+      "rn_outside_mufu": 3,
+      "DADD_RP": 7,
+      "DADD_RM": 5,
+      "DMUL_RP": 78,
+      "DMUL_RM": 74,
+      "classification": [
+        "exact_unary_negation_negRZ",
+        "midpoint_split_only",
+        "exact_u128_pow2_limb_scale"
+      ]
+    },
+    "_Z23ozaki2_prep_cols_kerneliiiPKdPiPlPdS3_S3_": {
+      "DADD_RN": 2,
+      "DMUL_RN": 1,
+      "rn_in_mufu_window": 0,
+      "rn_exact_neg": 1,
+      "rn_outside_mufu": 2,
+      "DADD_RP": 10,
+      "DADD_RM": 0,
+      "DMUL_RP": 15,
+      "DMUL_RM": 54,
+      "classification": [
+        "exact_unary_negation_negRZ",
+        "exact_u128_pow2_limb_scale"
+      ]
+    },
+    "_Z23ozaki2_prep_rows_kerneliiiPKdPiPlPdS3_S3_": {
+      "DADD_RN": 2,
+      "DMUL_RN": 1,
+      "rn_in_mufu_window": 0,
+      "rn_exact_neg": 1,
+      "rn_outside_mufu": 2,
+      "DADD_RP": 10,
+      "DADD_RM": 0,
+      "DMUL_RP": 15,
+      "DMUL_RM": 54,
+      "classification": [
+        "exact_unary_negation_negRZ",
+        "exact_u128_pow2_limb_scale"
+      ]
+    },
+    "_Z25midrad_fft3d_axis0_kernelILi512EEviiiiidPKdS1_S1_PdS2_S2_S2_": {
+      "DADD_RN": 6,
+      "DMUL_RN": 12,
+      "rn_in_mufu_window": 3,
+      "rn_exact_neg": 2,
+      "rn_outside_mufu": 13,
+      "DADD_RP": 26,
+      "DADD_RM": 10,
+      "DMUL_RP": 20,
+      "DMUL_RM": 10,
+      "classification": [
+        "div_sqrt_mufu_emulation",
+        "exact_unary_negation_negRZ",
+        "midpoint_split_only"
+      ]
+    },
+    "_Z25midrad_fft3d_axis0_kernelILi256EEviiiiidPKdS1_S1_PdS2_S2_S2_": {
+      "DADD_RN": 6,
+      "DMUL_RN": 12,
+      "rn_in_mufu_window": 3,
+      "rn_exact_neg": 2,
+      "rn_outside_mufu": 13,
+      "DADD_RP": 26,
+      "DADD_RM": 10,
+      "DMUL_RP": 20,
+      "DMUL_RM": 10,
+      "classification": [
+        "div_sqrt_mufu_emulation",
+        "exact_unary_negation_negRZ",
+        "midpoint_split_only"
+      ]
+    },
+    "_Z25midrad_fft3d_axis0_kernelILi128EEviiiiidPKdS1_S1_PdS2_S2_S2_": {
+      "DADD_RN": 6,
+      "DMUL_RN": 12,
+      "rn_in_mufu_window": 3,
+      "rn_exact_neg": 2,
+      "rn_outside_mufu": 13,
+      "DADD_RP": 26,
+      "DADD_RM": 10,
+      "DMUL_RP": 20,
+      "DMUL_RM": 10,
+      "classification": [
+        "div_sqrt_mufu_emulation",
+        "exact_unary_negation_negRZ",
+        "midpoint_split_only"
+      ]
+    },
+    "_Z25midrad_fft3d_axis0_kernelILi64EEviiiiidPKdS1_S1_PdS2_S2_S2_": {
+      "DADD_RN": 6,
+      "DMUL_RN": 12,
+      "rn_in_mufu_window": 3,
+      "rn_exact_neg": 2,
+      "rn_outside_mufu": 13,
+      "DADD_RP": 26,
+      "DADD_RM": 10,
+      "DMUL_RP": 20,
+      "DMUL_RM": 10,
+      "classification": [
+        "div_sqrt_mufu_emulation",
+        "exact_unary_negation_negRZ",
+        "midpoint_split_only"
+      ]
+    },
+    "_Z25midrad_fft3d_axis1_kernelILi512EEviiiiiPKdS1_S1_PdS2_S2_": {
+      "DADD_RN": 6,
+      "DMUL_RN": 12,
+      "rn_in_mufu_window": 3,
+      "rn_exact_neg": 2,
+      "rn_outside_mufu": 13,
+      "DADD_RP": 23,
+      "DADD_RM": 6,
+      "DMUL_RP": 19,
+      "DMUL_RM": 8,
+      "classification": [
+        "div_sqrt_mufu_emulation",
+        "exact_unary_negation_negRZ",
+        "midpoint_split_only"
+      ]
+    },
+    "_Z25midrad_fft3d_axis1_kernelILi256EEviiiiiPKdS1_S1_PdS2_S2_": {
+      "DADD_RN": 6,
+      "DMUL_RN": 12,
+      "rn_in_mufu_window": 3,
+      "rn_exact_neg": 2,
+      "rn_outside_mufu": 13,
+      "DADD_RP": 23,
+      "DADD_RM": 6,
+      "DMUL_RP": 19,
+      "DMUL_RM": 8,
+      "classification": [
+        "div_sqrt_mufu_emulation",
+        "exact_unary_negation_negRZ",
+        "midpoint_split_only"
+      ]
+    },
+    "_Z25midrad_fft3d_axis1_kernelILi128EEviiiiiPKdS1_S1_PdS2_S2_": {
+      "DADD_RN": 6,
+      "DMUL_RN": 12,
+      "rn_in_mufu_window": 3,
+      "rn_exact_neg": 2,
+      "rn_outside_mufu": 13,
+      "DADD_RP": 23,
+      "DADD_RM": 6,
+      "DMUL_RP": 19,
+      "DMUL_RM": 8,
+      "classification": [
+        "div_sqrt_mufu_emulation",
+        "exact_unary_negation_negRZ",
+        "midpoint_split_only"
+      ]
+    },
+    "_Z25midrad_fft3d_axis1_kernelILi64EEviiiiiPKdS1_S1_PdS2_S2_": {
+      "DADD_RN": 6,
+      "DMUL_RN": 12,
+      "rn_in_mufu_window": 3,
+      "rn_exact_neg": 2,
+      "rn_outside_mufu": 13,
+      "DADD_RP": 23,
+      "DADD_RM": 6,
+      "DMUL_RP": 19,
+      "DMUL_RM": 8,
+      "classification": [
+        "div_sqrt_mufu_emulation",
+        "exact_unary_negation_negRZ",
+        "midpoint_split_only"
+      ]
+    },
+    "_Z25midrad_fft3d_axis2_kernelILi512EEviiiiiPKdS1_S1_S1_PdS2_S2_": {
+      "DADD_RN": 10,
+      "DMUL_RN": 20,
+      "rn_in_mufu_window": 3,
+      "rn_exact_neg": 2,
+      "rn_outside_mufu": 25,
+      "DADD_RP": 32,
+      "DADD_RM": 6,
+      "DMUL_RP": 20,
+      "DMUL_RM": 8,
+      "classification": [
+        "div_sqrt_mufu_emulation",
+        "exact_unary_negation_negRZ",
+        "midpoint_split_only"
+      ]
+    },
+    "_Z25midrad_fft3d_axis2_kernelILi256EEviiiiiPKdS1_S1_S1_PdS2_S2_": {
+      "DADD_RN": 10,
+      "DMUL_RN": 20,
+      "rn_in_mufu_window": 3,
+      "rn_exact_neg": 2,
+      "rn_outside_mufu": 25,
+      "DADD_RP": 32,
+      "DADD_RM": 6,
+      "DMUL_RP": 20,
+      "DMUL_RM": 8,
+      "classification": [
+        "div_sqrt_mufu_emulation",
+        "exact_unary_negation_negRZ",
+        "midpoint_split_only"
+      ]
+    },
+    "_Z25midrad_fft3d_axis2_kernelILi128EEviiiiiPKdS1_S1_S1_PdS2_S2_": {
+      "DADD_RN": 10,
+      "DMUL_RN": 20,
+      "rn_in_mufu_window": 3,
+      "rn_exact_neg": 2,
+      "rn_outside_mufu": 25,
+      "DADD_RP": 32,
+      "DADD_RM": 6,
+      "DMUL_RP": 20,
+      "DMUL_RM": 8,
+      "classification": [
+        "div_sqrt_mufu_emulation",
+        "exact_unary_negation_negRZ",
+        "midpoint_split_only"
+      ]
+    },
+    "_Z25midrad_fft3d_axis2_kernelILi64EEviiiiiPKdS1_S1_S1_PdS2_S2_": {
+      "DADD_RN": 10,
+      "DMUL_RN": 20,
+      "rn_in_mufu_window": 3,
+      "rn_exact_neg": 2,
+      "rn_outside_mufu": 25,
+      "DADD_RP": 32,
+      "DADD_RM": 6,
+      "DMUL_RP": 20,
+      "DMUL_RM": 8,
+      "classification": [
+        "div_sqrt_mufu_emulation",
+        "exact_unary_negation_negRZ",
+        "midpoint_split_only"
+      ]
+    },
+    "_Z31sym_shift_err_frob_sq_ru_kerneliddPKdS0_Pd": {
+      "DADD_RN": 0,
+      "DMUL_RN": 1,
+      "rn_in_mufu_window": 0,
+      "rn_exact_neg": 0,
+      "rn_outside_mufu": 1,
+      "DADD_RP": 13,
+      "DADD_RM": 2,
+      "DMUL_RP": 3,
+      "DMUL_RM": 2,
+      "classification": [
+        "exact_pow2_or_index_nonbound"
+      ]
+    },
+    "_Z21test_iv_div_nz_kerneliPKdS0_S0_S0_PdS1_": {
+      "DADD_RN": 0,
+      "DMUL_RN": 4,
+      "rn_in_mufu_window": 4,
+      "rn_exact_neg": 0,
+      "rn_outside_mufu": 0,
+      "DADD_RP": 0,
+      "DADD_RM": 0,
+      "DMUL_RP": 1,
+      "DMUL_RM": 1,
+      "classification": [
+        "div_sqrt_mufu_emulation"
+      ]
+    },
+    "_Z23test_iv_trig_exp_kerneliPKdS0_S0_S0_PdS1_S1_S1_S1_S1_": {
+      "DADD_RN": 10,
+      "DMUL_RN": 5,
+      "rn_in_mufu_window": 0,
+      "rn_exact_neg": 6,
+      "rn_outside_mufu": 9,
+      "DADD_RP": 52,
+      "DADD_RM": 51,
+      "DMUL_RP": 230,
+      "DMUL_RM": 230,
+      "classification": [
+        "exact_unary_negation_negRZ",
+        "quadrant_or_octave_index_only"
+      ]
+    },
+    "_Z27eval_stokes_modes_iv_kerneliiddPKiS0_S0_S0_PKdS2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_PdS3_S3_S3_S3_S3_S3_S3_S3_S3_S3_S3_S3_S3_S3_S3_S3_S3_S3_S3_S3_S3_S3_S3_": {
+      "DADD_RN": 55,
+      "DMUL_RN": 15,
+      "rn_in_mufu_window": 4,
+      "rn_exact_neg": 48,
+      "rn_outside_mufu": 18,
+      "DADD_RP": 92,
+      "DADD_RM": 91,
+      "DMUL_RP": 519,
+      "DMUL_RM": 519,
+      "classification": [
+        "div_sqrt_mufu_emulation",
+        "exact_unary_negation_negRZ",
+        "quadrant_or_octave_index_only"
+      ]
+    }
+  },
+  "source_rn_intrinsic_sites_count": 17,
+  "fmad_disabled_verified": true,
+  "directed_rounding_verified": true,
+  "rn_non_bound_path_verified": true,
+  "subnormal_safe_ldexp_verified": true,
+  "pipe_kernels_present": [
+    "_Z21midrad_2d_prep_kerneliiiPKdS0_S0_S0_PdS1_S1_",
+    "_Z33pipe3d_fartail_nodal_batch_kerneliiiiPKiS0_PKdS0_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_Pd",
+    "_Z26pipe3d_fartail_core_kerneliiiiiiiddiPKiS0_PKdS0_S2_S0_S0_S0_S0_S0_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S0_S2_S2_S2_S2_S2_S2_Pd",
+    "_Z34build_pipe3d_jacobian_fused_kerneliiiiiiiddiiPKiS0_PKdS0_S0_S0_S0_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S0_S0_S0_S0_S0_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S2_S0_PdS3_S3_S3_"
+  ]
+}

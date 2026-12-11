@@ -1,0 +1,756 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[margin=1.0in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage[font=small,labelfont=bf,skip=6pt]{caption}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={A Computer-Assisted Existence Proof of Three-Dimensional Traveling Waves in Circular Hagen-Poiseuille Pipe Flow},
+  pdfauthor={Kristoffer Selberg},
+  pdfsubject={3D circular Hagen-Poiseuille pipe traveling waves, computer-assisted proof},
+  pdfkeywords={Navier-Stokes equations, Hagen-Poiseuille pipe flow, traveling waves, computer-assisted proof, radii polynomial, Bessel-Stokes eigenbasis, interval arithmetic, Ozaki Scheme II}
+}
+
+\raggedbottom
+\widowpenalty=10000
+\clubpenalty=10000
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\numberwithin{equation}{section}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\ReNum}{\mathrm{Re}}
+\newcommand{\PP}{\mathbb{P}}
+\newcommand{\Vspace}{V}
+\newcommand{\VG}{V_{\mathcal{G}}}
+\newcommand{\XG}{X_{\mathcal{G}}}
+\newcommand{\norm}[1]{\|#1\|}
+\newcommand{\ip}[2]{\langle #1, #2 \rangle}
+\newcommand{\divop}{\nabla\cdot}
+
+\title[Existence of 3D Hagen--Poiseuille Pipe Traveling Waves]{A Computer-Assisted Existence Proof of Three-Dimensional Traveling Waves in Circular Hagen--Poiseuille Pipe Flow}
+
+\author{Kristoffer Selberg}
+\address{Independent Researcher, San Francisco, CA, USA}
+\email{kselberg@alumni.princeton.edu}
+\thanks{ORCID: \href{https://orcid.org/0009-0007-7995-7655}{0009-0007-7995-7655}.}
+
+\subjclass[2020]{Primary 35Q30, 76D05, 65G40; Secondary 35B32, 65N15, 76E05.}
+\keywords{Navier--Stokes equations, Hagen--Poiseuille pipe flow, traveling waves, computer-assisted proof, radii polynomial, Bessel--Stokes eigenbasis, interval arithmetic, Ozaki Scheme II}
+
+\begin{document}
+
+\begin{abstract}
+We prove existence and local uniqueness (at fixed $\ReNum_P$ and phase condition) of five isolated smooth, non-laminar, strictly three-dimensional traveling waves of the unforced incompressible Navier--Stokes equations in a unit-radius Hagen--Poiseuille pipe at $\ReNum_P \in \{2048, 2112, \allowbreak 2176, \allowbreak 2240, 2304\}$ (bulk $\ReNum_m \in [1641.6, 1899.9]$), exact wavenumber $\alpha = 39/16$, and shift-reflect symmetry $\mathcal{G} = \langle R_3, \mathcal{S}\rangle \cong D_3$ (excluding Pringle--Duguet--Kerswell's \texttt{N3} family via a nonzero $(0,1)$ harmonic). Although laminar pipe flow is linearly stable at high $\ReNum$, Faisst and Eckhardt (2003) and Wedin and Kerswell (2004) numerically found traveling waves whose PDE existence remained open. Using exact divergence-free, no-slip, pole-regular weighted-Jacobi polynomials $\bar{u} \in \VG$, we apply an augmented radii-polynomial contraction in $\VG \times \R$ with zero-residual phase pinning, a four-shell Bessel--Stokes eigenbasis ($92{,}946$ modes to $R_{\mathrm{ext}} = 128$, exact Lommel normalization), a Collar-Identity symmetrizer, and a discretization-free complementary-energy and exact weighted-Chebyshev-Gram far-tail bound ($R > 128 \to \infty$). We certify classical waves $u_{\mathrm{tot}}^* = (1-r^2)\hat{e}_z + u^*$ within $r^* \in [4.3443 \times 10^{-8},\, 2.2216 \times 10^{-7}]$, $c^* \in [0.5301792,\, 0.5574480]$ (each individual speed interval has half-width $\le 4.444 \times 10^{-7}$), and $\norm{u^*}_V / r^* \ge 2.83 \times 10^6$. A public $\ge 266$-bit CPU FLINT/Arb suite proves Stokes catalog completeness ($R \le 96$: $38{,}832$ modes, $0$ undecided), computes the full all-orbit PDE residual feeding $Y_0$, and checks the theorem chain. Global dense operator norms, strain and coercivity bounds rest on a closed-source directed-rounding GPU engine and are not recomputed on CPU; only sampled matrix entries, published PTX/SASS audit records and mutants are checked. Both \texttt{sm\_80} (A100) and \texttt{sm\_90} (H100) close fully at $\ReNum_P = 2048$.
+\end{abstract}
+
+\maketitle
+
+% ============================================================================
+\section{Introduction and Main Result}
+\label{sec:intro}
+% ============================================================================
+
+Incompressible viscous flow through a straight circular pipe driven by a constant axial pressure gradient---Hagen--Poiseuille flow---is the foundational benchmark of hydrodynamic stability theory since Osborne Reynolds's 1883 transition experiments \cite{Reynolds1883}. Despite more than a century of analytical and numerical investigation---including linearized spectral calculations up to $\ReNum = 10^7$ \cite{MeseguerTrefethen2003} and the recent rigorous analytical proof of linear stability at high Reynolds numbers by Chen, Wei, and Zhang \cite{ChenWeiZhang2023}---the laminar parabolic profile $u_{\mathrm{lam}}(r) = (1 - r^2)\hat{e}_z$ exhibits no linear instability in the transitional and high-$\ReNum$ regimes. Transition to turbulence in a pipe is therefore inherently subcritical: finite-amplitude coherent states cannot bifurcate locally from the laminar base flow and instead exist at finite amplitude detached from it (numerical studies indicate that the canonical traveling-wave families appear through saddle-node bifurcations and subsequent secondary bifurcations \cite{FaisstEckhardt2003,WedinKerswell2004,PringleDuguetKerswell2009}).
+
+Two decades ago, inspired by Nagata's equilibria in plane Couette flow \cite{Nagata1990} and Waleffe's self-sustaining roll--streak mechanism \cite{Waleffe1998}, Faisst and Eckhardt \cite{FaisstEckhardt2003} and Wedin and Kerswell \cite{WedinKerswell2004} independently discovered families of finite-amplitude, three-dimensional traveling-wave solutions of the circular pipe Navier--Stokes equations bearing $m$-fold discrete rotational symmetry and shift-reflect invariance. Subsequent experimental observations \cite{Hof2004} and numerical studies \cite{Kerswell2005,PringleKerswell2007,Eckhardt2007,PringleDuguetKerswell2009} established these traveling waves as organizing landmarks of the transitional state space. Yet to our knowledge, no rigorous PDE existence proof for any three-dimensional traveling wave in circular Hagen--Poiseuille pipe flow has previously been established.
+
+Computer-assisted proofs (CAPs) for fluid PDEs \cite{DayLessardMischaikow2007,Rump2010,vandenBergLessard2015,NakaoPlumWatanabe2019} have progressed substantially across other geometries and forcing regimes: computer-assisted linear instability of the one-dimensional Orr--Sommerfeld equation in plane Poiseuille flow \cite{WatanabePlumNakao2009}, planar steady bifurcation branches under Navier boundary conditions \cite{ArioliGazzolaKoch2021}, Hopf bifurcation in the planar Navier--Stokes equations \cite{ArioliKoch2021}, spontaneous periodic orbits in three-dimensional Taylor--Green forced flow on the periodic torus $\mathbb{T}^3$ whose certified solutions are homogeneous in one spatial direction \cite{vandenBergBredenLessardvanVeen2021}, stationary solutions of the three-dimensional Navier--Stokes equations on bounded domains with homogeneous Dirichlet data and an applied body force \cite{LiuNakaoOishi2022}, nearly self-similar blowup for the two-dimensional Boussinesq and three-dimensional Euler equations \cite{ChenHou2022}, rigorous Fourier--Chebyshev time integration of parabolic PDEs \cite{CadiotLessard2026}, chaotic homoclinic tangles for the Kolmogorov-forced two-dimensional Navier--Stokes equations on $\mathbb{T}^2$ extended via explicit steady forcings to $\mathbb{T}^d$ ($d \ge 3$) \cite{Cadiot2026}, and three-dimensional Navier--Stokes traveling waves (at $\nu = 0.2069$, $\ReNum \approx 4.8$, under four-mode Taylor--Green body forcing with zero solid walls) and Hopf bifurcation on the periodic three-torus $\mathbb{T}^3$ in the doctoral thesis of van der Aalst \cite{vanderAalst2026}. To our knowledge, no rigorous PDE existence proof for an unforced, wall-bounded three-dimensional traveling wave in circular Hagen--Poiseuille pipe flow has previously been established.
+
+Proving the existence of three-dimensional traveling waves in a circular pipe introduces four distinct analytical and computational difficulties beyond periodic boxes and planar channels:
+\begin{enumerate}
+  \item \emph{Cylindrical coordinate singularity at $r = 0$ coupled with exact $r = 1$ no-slip walls.} In cylindrical coordinates $(r, \theta, z)$, the divergence and Laplacian contain $1/r$ and $1/r^2$ factors. Ensuring exact $C^\infty$ smoothness across the pipe axis, exact incompressibility $\divop \bar{u} = 0$, and exact homogeneous wall conditions $\bar{u}|_{r=1} = 0$ with zero floating-point boundary or divergence error requires an algebraic pole-regular polynomial representation in helical variables $u_\pm = u_r \pm i u_\theta$ and $x = 2r^2 - 1$.
+  \item \emph{Unknown wave speed and continuous axial shift degeneracy.} Unlike steady equilibria pinned by point inversion, pipe traveling waves propagate at an a priori unknown axial speed $c \in \R$ and form a one-parameter family under axial translation $z \mapsto z + z_0$. The linearization $DF(\bar{u}, \bar{c})$ must therefore be augmented on $X = \VG \times \R$ by a phase condition, and both the quadratic Lipschitz constant $M_2$ and the operator truncation defect $\varepsilon_{\Delta L}$ must rigorously control the cross-coupling between velocity perturbations and wave-speed perturbations.
+  \item \emph{High Reynolds number non-normality and wall-coupled infinite tail.} Even at $\ReNum_P \in [2048, 2304]$ in the three-fold shift-reflect symmetry subspace $\VG$ ($\mathcal{G} = \langle R_3, \mathcal{S}\rangle \cong D_3$), the Reynolds number is more than an order of magnitude above the plane Couette coherent-state saddle-node fold ($\ReNum \approx 125$--$140$ in half-gap/wall-speed units; onset of sustained turbulence occurs around $\ReNum \approx 325$). The strain-rate coercivity threshold $R^* = \sqrt{\ReNum_P S_{\max}(U_0)} \approx 49$ pushes the non-normal core to $R_c = 78$ ($n_c = 20{,}661$ modes), the collar to $R_N = 96$ ($n_{\mathrm{col}} = 18{,}171$ modes), and the extended discrete shell to $R_{\mathrm{ext}} = 128$ ($n_{\mathrm{ext}} = 54{,}114$ modes; $92{,}946$ discrete modes total), while the remaining infinite tail $R > 128 \to \infty$ must be bounded analytically without radial discretization error.
+  \item \emph{Verified directed-rounding GPU linear algebra and explicit CPU trust boundary.} Certifying dense matrices up to $54{,}114 \times 20{,}662$ uses IEEE-754 directed rounding \cite{IEEE754_2019} with fused multiply-add contraction disabled, subnormal-safe binary scaling, exact integer CRT accumulation via Ozaki Scheme II \cite{OzakiUchinoImamura2026}, audited host-side tensor bounds (outward-rounded or compensated round-to-nearest with explicit Frobenius error enclosure), and full-closure cross-architecture execution on NVIDIA \texttt{sm\_80} (A100) and \texttt{sm\_90} (H100). In the public release, the complete Stokes catalog exhaustiveness ($R \le 96$, together with the full $R \le 128$ catalog pass), the complete all-orbit PDE residual $\norm{F(\bar{u},\bar{c})}_{V^*}$ feeding $Y_0$, the wave-speed far-tail bound $c_{\mathrm{far,ub}}$, and the scalar theorem chain are verified directly on CPU in $\ge 266$-bit FLINT/Arb \cite{Johansson2017}. Global dense operator norms, strain and coercivity bounds rest on the closed-source directed-rounding GPU engine and are not recomputed on CPU; only sampled matrix entries, published compiled-kernel PTX/SASS classification records (not independent binary disassembly), and mutants are audited (Section~\ref{sec:gpu_arb}).
+\end{enumerate}
+
+Let $D_1 = \{(x, y) \in \R^2 : r = \sqrt{x^2 + y^2} < 1\}$ be the unit disk and let $\Omega = D_1 \times [0, L_z)$ be the axially periodic circular pipe of exact period $L_z = 2\pi / \alpha = 32\pi / 39$, where $\alpha = 39/16 = 2.4375$ is an exact binary-dyadic rational. Endow $\Omega$ with the normalized volume measure
+\[
+  d\mu = \frac{1}{\pi L_z}\, r\,dr\,d\theta\,dz, \qquad \int_\Omega d\mu = 1.
+\]
+Let $\VG$ denote the real Hilbert space of $L_z$-periodic, divergence-free velocity perturbations $u \in H^1(\Omega)^3$ vanishing on $\partial D_1 \times [0, L_z)$ and invariant under the order-$6$ three-fold shift-reflect symmetry group $\mathcal{G} = \langle R_3, \mathcal{S}\rangle \cong D_3$ (defined in Section~\ref{sec:formulation}, where we also prove that all five certified waves are rigorously distinct from the shift-and-rotate \texttt{N3} family of \cite{PringleDuguetKerswell2009}), equipped with the Dirichlet norm $\norm{u}_V = \norm{\nabla u}_{L^2_\mu}$. Under constant-pressure-gradient (CPG) normalization with unit pipe radius, unit laminar centerline velocity $U_{\mathrm{cl}} = 1$, and dimensionless laminar profile $u_{\mathrm{lam}}(r) = (1 - r^2)\hat{e}_z$, the Reynolds number $\ReNum_P = U_{\mathrm{cl}} R / \nu$ coincides numerically with the laminar bulk-diameter Reynolds number $\ReNum_D = 2 \bar{U}_{\mathrm{lam}} R / \nu$ because $\bar{U}_{\mathrm{lam}} = \frac{1}{2} U_{\mathrm{cl}}$. In the co-moving frame $\zeta = z - ct$, a traveling wave $u_{\mathrm{tot}}(r, \theta, z - ct) = u_{\mathrm{lam}}(r) + u^*(r, \theta, \zeta)$ with total pressure $p_{\mathrm{tot}} = -\frac{4}{\ReNum_P} z + \frac{1}{\ReNum_P} p^*(r, \theta, \zeta)$ (so $p^*$ denotes the viscously scaled perturbation pressure) satisfies the steady perturbation system
+\begin{equation}
+\label{eq:pipe_nse_main}
+  -\Delta u^* + \ReNum_P \Big(\big((u_{\mathrm{lam}} - c^*\hat{e}_z + u^*)\cdot\nabla\big)u^* + (u^*\cdot\nabla)u_{\mathrm{lam}}\Big) + \nabla p^* = 0,
+  \qquad \divop u^* = 0 \text{ in } \Omega,
+  \qquad u^*|_{r=1} = 0.
+\end{equation}
+Endow the augmented space $\XG = \VG \times \R$ with the weighted Hilbert norm $\norm{(u, c)}_{\XG} = (\norm{u}_V^2 + \gamma_c^2 c^2)^{1/2}$ with exact dyadic weight $\gamma_c = 1/2$. Our main result is the following theorem.
+
+\begin{theorem}[Existence of Five Isolated 3D Hagen--Poiseuille Pipe Traveling Waves]
+\label{thm:main}
+Let $\alpha = 39/16$ and $\mathcal{G} = \langle R_3, \mathcal{S}\rangle \cong D_3$ (order-$6$ three-fold shift-reflect symmetry). For each fixed constant-pressure-gradient Reynolds number in the five-point set
+\[
+  \ReNum_P \in \{2048,\; 2112,\; 2176,\; 2240,\; 2304\},
+\]
+there exist an explicitly given binary-dyadic weighted-Jacobi polynomial velocity field $\bar{u} \in \VG$ ($596$ canonical $(m, k)$ orbits), a wave speed $\bar{c} \in \R$, a linear phase-pinning functional $\Phi_{\mathrm{pin}}(u) = \ip{u - \bar{u}}{\phi_{\mathrm{pin}}}_V$ with a fixed unit core Stokes eigenmode $\phi_{\mathrm{pin}} \in \VG$, and a unique weak solution $(u^*, c^*) \in \XG$ of \eqref{eq:pipe_nse_main} satisfying $\Phi_{\mathrm{pin}}(u^*) = 0$ inside the closed $\XG$-ball $\overline{B}_{\XG}((\bar{u}, \bar{c}), r^*)$ of radius $r^*$ listed in Table~\ref{tab:branch_summary} (isolated at that fixed $\ReNum_P$ and phase condition). Moreover, for every $\ReNum_P$ in this five-point set:
+\begin{enumerate}
+  \item[\textnormal{(i)}] \textbf{Classical smoothness across $r = 0$ and exact no-slip wall.} Together with an associated pressure $p^* \in C^\infty(\overline{\Omega})$ (unique up to an additive constant), $u^* \in C^\infty(\overline{\Omega})^3$ is smooth in Cartesian coordinates across the pipe axis $r = 0$ and satisfies $u^*|_{r=1} = 0$. The total flow
+  \[
+    u_{\mathrm{tot}}^*(r, \theta, z, t) = (1 - r^2)\hat{e}_z + u^*(r, \theta, z - c^* t)
+  \]
+  and total pressure $p_{\mathrm{tot}}^*(r, \theta, z, t) = -\frac{4}{\ReNum_P} z + \frac{1}{\ReNum_P} p^*(r, \theta, z - c^* t)$ solve the unforced time-dependent incompressible Navier--Stokes equations $\partial_t u_{\mathrm{tot}}^* + (u_{\mathrm{tot}}^*\cdot\nabla)u_{\mathrm{tot}}^* = -\nabla p_{\mathrm{tot}}^* + \ReNum_P^{-1}\Delta u_{\mathrm{tot}}^*$, $\divop u_{\mathrm{tot}}^* = 0$ classically on $\overline{D}_1 \times \R$ with exact homogeneous no-slip boundary conditions $u_{\mathrm{tot}}^*|_{r=1} = 0$.
+  \item[\textnormal{(ii)}] \textbf{Certified wave speed.} The propagation speed $c^*$ lies strictly inside the interval enclosure reported in Table~\ref{tab:branch_summary}, rising monotonically across the five points from $c^* \in [0.5301792,\, 0.5301802]$ at $\ReNum_P = 2048$ to $c^* \in [0.5574476,\, 0.5574480]$ at $\ReNum_P = 2304$ (rigorous half-width $|c^* - \bar{c}| \le r^*/\gamma_c \le 4.444 \times 10^{-7}$; the $7$-decimal outward-rounded printed intervals in Table~\ref{tab:branch_summary} have displayed half-width at most $5.0 \times 10^{-7}$).
+  \item[\textnormal{(iii)}] \textbf{Non-laminar separation, strict three-dimensionality, and exclusion of \texttt{N3}.} The certified perturbation satisfies $\norm{u^*}_V \ge 0.592290$ and $\norm{u^*}_V / r^* \ge 2.83 \times 10^6$ (reaching $1.39 \times 10^7$ at $\ReNum_P = 2176$), so $u_{\mathrm{tot}}^* \neq u_{\mathrm{lam}}$. Furthermore, the strictly non-axisymmetric ($m \ge 3$) and strictly axially varying ($k \ge 1$) $V$-norm projections satisfy $\norm{u^*_{m \ge 3}}_V / r^* \ge 1.91 \times 10^6$ and $\norm{u^*_{k \ge 1}}_V / r^* \ge 9.00 \times 10^5$ at every point; hence $u^*$ depends nontrivially on all three spatial coordinates $(r, \theta, z)$ and is strictly three-dimensional. Moreover, the $(m, k) = (0, 1)$ harmonic $V$-norm satisfies $\norm{u^*_{(0,1)}}_V \ge 0.0505 \gg r^*$ at all five points, rigorously excluding the shift-and-rotate \texttt{N3} symmetry subspace of \cite{PringleDuguetKerswell2009} from every certified ball.
+  \item[\textnormal{(iv)}] \textbf{Local uniqueness in $\XG$.} At fixed $\ReNum_P$ and subject to the phase condition $\Phi_{\mathrm{pin}}(u) = 0$, $(u^*, c^*)$ is the unique solution of \eqref{eq:pipe_nse_main} in $\XG$ within the larger ball $\overline{B}_{\XG}((\bar{u}, \bar{c}), r_+)$, with $r_+ \in [5.1916 \times 10^{-7},\, 1.2590 \times 10^{-6}]$ across the five points.
+\end{enumerate}
+\end{theorem}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_pipe_hero.pdf}
+  \caption{Five certified isolated three-dimensional Hagen--Poiseuille pipe traveling waves in $\VG$ ($\mathcal{G} = \langle R_3, \mathcal{S}\rangle \cong D_3$, $\alpha = 39/16$; each isolated at fixed $\ReNum_P$ and fixed phase condition $\Phi_{\mathrm{pin}}(u) = 0$), reconstructed directly from the locked exact weighted-Jacobi polynomial field $\bar{u}$. \textbf{(a)} Pipe cross-section $z = 0$ at $\ReNum_P = 2048$: axial perturbation contours $u_z(r,\theta,0)$ displaying three-fold high- and low-speed streaks overlaid with cross-stream roll velocity vectors $(u_x, u_y)$. \textbf{(b)} Unrolled cylindrical surface $r = 0.72$: total axial velocity $U_{\mathrm{tot},z} = (1 - r^2) + u_z$ showing wavy shift-reflect streaks. \textbf{(c)} Five isolated certified points $\ReNum_P \in \{2048, 2112, \allowbreak 2176, \allowbreak 2240, 2304\}$: certified wave speed $c^*(\ReNum_P)$ and perturbation Dirichlet norm lower bound $\norm{u^*}_V$. \textbf{(d)} Mean axial velocity profile $1 - r^2 + \bar{U}_{0,z}(r)$ at $\ReNum_P = 2048$ compared with laminar Hagen--Poiseuille flow $1 - r^2$, illustrating centerline blunting, bulk throughput reduction, and exact no-slip wall pinning $u_{\mathrm{tot}}(1) = 0$; under prescribed constant axial pressure gradient $-4/\ReNum_P$, the exact solution's mean axial wall derivative is identically $-2$ (the plotted polynomial seed has wall slope $-2.000000000000114$, differing by $O(10^{-13})$).}
+  \label{fig:hero}
+\end{figure}
+
+Figure~\ref{fig:hero} shows the three-fold roll--streak flow structure at $\ReNum_P = 2048$ together with the five isolated certified points $c^*(\ReNum_P)$. Theorem~\ref{thm:main} certifies existence and local uniqueness independently at each of the five Reynolds numbers $\ReNum_P \in \{2048, 2112, \allowbreak 2176, \allowbreak 2240, 2304\}$ (at fixed $\ReNum_P$ and phase condition $\Phi_{\mathrm{pin}}(u) = 0$); it does not certify a continuous validated continuation arc connecting them, nor does it identify them with a specific named numerical branch (such as \texttt{S3} or \texttt{N3}), enclose a saddle-node turning point, or certify spectral stability. Converting from constant-pressure-gradient $\ReNum_P$ to the bulk-velocity Reynolds number $\ReNum_m := 2 U_{\mathrm{bulk}} \ReNum_P$ (where $U_{\mathrm{bulk}} = \frac{1}{2} + \int_0^1 2r\,\hat{u}_{z,0,0}(r)\,dr$ is enclosed directly in $\ge 266$-bit Arb), our five certified solutions span $\ReNum_m \in [1641.64,\, 1899.87]$ with normalized wave speed $c^*/U_{\mathrm{bulk}} \in [1.3228,\, 1.3521]$ and Darcy friction factor $f_D = 16/(\ReNum_P U_{\mathrm{bulk}}^2)$ decreasing from $0.04864$ (versus laminar $64/\ReNum_m = 0.03899$) at $\ReNum_P = 2048$ to $0.04085$ (versus laminar $0.03369$) at $\ReNum_P = 2304$ (Table~\ref{tab:branch_summary}). Because Theorem~\ref{thm:main} certifies five isolated points without validated branch continuation to a fold, we do not claim an upper- or lower-branch classification or a rigorous identification with any specific numerical family beyond the exact symmetry group $\mathcal{G} = \langle R_3, \mathcal{S}\rangle \cong D_3$ and the rigorous exclusion of \texttt{N3}.
+
+The paper is organized as follows. Section~\ref{sec:formulation} introduces the cylindrical weak formulation, helical variables, order-$6$ three-fold shift-reflect symmetry group $\mathcal{G} = \langle R_3, \mathcal{S}\rangle \cong D_3$ (and its distinction from \texttt{N3}), exact zero-residual phase pinning, and pole-regular weighted-Jacobi polynomial basis. Section~\ref{sec:radii_and_apriori} proves the augmented radii-polynomial contraction theorem and derives explicit $\ge 266$-bit Arb-certified bounds for $C_4^2$, the exact augmented defect $\varepsilon_{\Delta L}$, and the cylindrical strain coercivity $S_{\max}(U_0)$. Section~\ref{sec:stokes_collar} constructs the exact four-shell cylindrical Bessel--Stokes eigenbasis (with exact analytical Lommel normalization), proves catalog completeness for $\lambda \le 96^2$ by rigorous $\ge 266$-bit Arb root counting (Proposition~\ref{prop:catalog_complete}), proves Collar-Identity coercivity and Fredholm invertibility for $L^{(0)}$, and bounds the $N_q = 128$ Gauss--Legendre quadrature error analytically. Section~\ref{sec:far_tail} establishes the discretization-free continuous cylindrical Stokes complementary-energy and exact weighted-Chebyshev-Gram bound for the infinite far tail $R > 128 \to \infty$ and the complete CPU all-to-$\infty$ residual certification feeding $Y_0$. Section~\ref{sec:gpu_arb} states the exact computational trust boundary, summarizes the compiled-kernel PTX/SASS inspection and host-side bound-path rounding audit, point-input rounding-only mutant detection, dual-architecture \texttt{sm\_80}/\texttt{sm\_90} full-closure parity, and zero-GPU $\ge 266$-bit CPU FLINT/Arb verification. Section~\ref{sec:results} presents the quantitative certificates, scope boundaries, and artifact availability.
+
+% ============================================================================
+\section{Cylindrical Formulation, Symmetry Group \texorpdfstring{$\mathcal{G} = \langle R_3, \mathcal{S}\rangle$}{G=<R3,S>}, and Pole-Regular Basis}
+\label{sec:formulation}
+% ============================================================================
+
+\subsection{Hilbert spaces, helical variables, and weak traveling-wave operator}
+On $\Omega = D_1 \times [0, L_z)$ with $L_z = 2\pi / \alpha$ ($\alpha = 39/16$) and normalized volume measure $d\mu = (\pi L_z)^{-1} r\,dr\,d\theta\,dz$, any scalar field $f(r, \theta, z) = \sum_{(m, k) \in \Z^2} \hat{f}_{m, k}(r) e^{i(m\theta + \alpha k z)}$ obeys Parseval's identity
+\begin{equation}
+\label{eq:cyl_parseval}
+  \norm{f}_{L^2_\mu}^2 = \int_\Omega |f|^2\,d\mu = \sum_{(m, k) \in \Z^2} 2 \int_0^1 |\hat{f}_{m, k}(r)|^2\,r\,dr.
+\end{equation}
+To diagonalize the vector Laplacian in cylindrical coordinates, we work in the complex helical velocity components
+\[
+  u_+ := u_r + i u_\theta, \qquad u_- := u_r - i u_\theta, \qquad u_z,
+\]
+for which $|u|^2 = u_r^2 + u_\theta^2 + u_z^2 = \frac{1}{2}(|u_+|^2 + |u_-|^2) + |u_z|^2$. On each Fourier harmonic $e^{i(m\theta + \alpha k z)}$ with $\kappa := \alpha k$, the divergence, pressure gradient, and vector Laplacian act componentwise without coupling $u_+$, $u_-$, and $u_z$ in the Laplacian:
+\begin{align}
+  (\divop u)_{m, k} &= \tfrac{1}{2}\Big(\partial_r + \frac{m+1}{r}\Big)\hat{u}_{+, m, k} + \tfrac{1}{2}\Big(\partial_r - \frac{m-1}{r}\Big)\hat{u}_{-, m, k} + i\kappa\,\hat{u}_{z, m, k}, \label{eq:helical_div} \\
+  (\nabla q)_{m, k} &= \Big(\big(\partial_r - \frac{m}{r}\big)\hat{q}_{m, k},\; \big(\partial_r + \frac{m}{r}\big)\hat{q}_{m, k},\; i\kappa\,\hat{q}_{m, k}\Big) \quad \text{in } (+, -, z), \label{eq:helical_grad} \\
+  (\Delta u)_{m, k} &= \big(\mathcal{L}_{m+1} \hat{u}_{+, m, k},\; \mathcal{L}_{m-1} \hat{u}_{-, m, k},\; \mathcal{L}_m \hat{u}_{z, m, k}\big), \label{eq:helical_lap}
+\end{align}
+where $\mathcal{L}_\nu := \partial_{rr} + \frac{1}{r}\partial_r - \frac{\nu^2}{r^2} - \kappa^2$ is the scalar Bessel--Helmholtz operator of order $\nu$. Notice that for a real vector field $u = (u_r, u_\theta, u_z)^T$, complex conjugation swaps the helical components:
+\begin{equation}
+\label{eq:helical_reality}
+  \hat{u}_{+, -m, -k}(r) = \overline{\hat{u}_{-, m, k}(r)}, \qquad
+  \hat{u}_{-, -m, -k}(r) = \overline{\hat{u}_{+, m, k}(r)}, \qquad
+  \hat{u}_{z, -m, -k}(r) = \overline{\hat{u}_{z, m, k}(r)}.
+\end{equation}
+
+Define the standard solenoidal spaces \cite{Temam2001,Galdi2011}
+\begin{align*}
+  H &= \overline{\{u \in C^\infty_{\mathrm{per}}(\overline{\Omega})^3 : \divop u = 0,\ u|_{r=1} = 0\}}^{\,L^2_\mu}, \\
+  V &= \{u \in H^1_{\mathrm{per}}(\Omega)^3 : \divop u = 0,\ u|_{r=1} = 0\},
+\end{align*}
+endowed with the Dirichlet inner product $\ip{u}{v}_V = \int_\Omega \nabla u : \nabla v\,d\mu$ and norm $\norm{u}_V = \norm{\nabla u}_{L^2_\mu}$. Because every Cartesian component of $u \in V$ belongs to $H_0^1(D_1)$ on each axial slice $z$, the sharp Dirichlet Poincar\'e inequality on the unit disk yields
+\begin{equation}
+\label{eq:disk_poincare}
+  \norm{u}_{L^2_\mu} \le \frac{1}{j_{0,1}}\norm{\nabla_{xy} u}_{L^2_\mu} \le \frac{1}{j_{0,1}}\norm{u}_V \qquad \forall u \in V,
+\end{equation}
+where $j_{0,1} \approx 2.4048255577$ is the first positive zero of the Bessel function $J_0$. Let $S : V \to V^*$ be the Riesz isomorphism (weak cylindrical Stokes operator) defined by $\ip{Su}{\varphi}_{V^*,V} = \ip{u}{\varphi}_V$, so $\norm{S}_{V\to V^*} = \norm{S^{-1}}_{V^*\to V} = 1$.
+
+Writing $u_{\mathrm{lam}}(r) = (1 - r^2)\hat{e}_z$, the weak traveling-wave perturbation operator $F : V \times \R \to V^*$ is defined by
+\begin{equation}
+\label{eq:pipe_F_def}
+  \ip{F(u, c)}{\varphi}_{V^*,V} = \ip{\nabla u}{\nabla \varphi}_{L^2_\mu}
+  + \ReNum_P \int_\Omega \Big(\big((u_{\mathrm{lam}} - c\hat{e}_z + u)\cdot\nabla\big)u + (u\cdot\nabla)u_{\mathrm{lam}}\Big)\cdot\varphi\,d\mu
+\end{equation}
+for all $\varphi \in V$. Since $\divop u_{\mathrm{lam}} = 0$ and $(u_{\mathrm{lam}} - c\hat{e}_z)\cdot \hat{e}_r|_{r=1} = 0$, $F$ is $C^\infty$ and quadratic in $(u, c)$, with Fr\'echet derivative
+\begin{equation}
+\label{eq:pipe_DF_def}
+  DF(u, c)[h, \delta c] = S h + B(u_{\mathrm{lam}} - c\hat{e}_z + u)h - \ReNum_P\,\delta c\,\PP(\partial_z u),
+\end{equation}
+where $\ip{B(U)h}{\varphi}_{V^*,V} := \ReNum_P \int_\Omega \big((U\cdot\nabla)h + (h\cdot\nabla)U\big)\cdot\varphi\,d\mu$ and $\ip{\PP(\partial_z u)}{\varphi}_{V^*,V} := \int_\Omega (\partial_z u)\cdot\varphi\,d\mu$.
+
+\subsection{Three-fold shift-reflect symmetry \texorpdfstring{$\mathcal{G} = \langle R_3, \mathcal{S}\rangle$}{G=<R3,S>} and exact zero-residual phase pinning}
+Following the three-fold shift-reflect symmetry framework of Faisst and Eckhardt \cite{FaisstEckhardt2003} and Wedin and Kerswell \cite{WedinKerswell2004}, let $\mathcal{G} = \langle R_3, \mathcal{S}\rangle \cong D_3$ be the non-abelian dihedral symmetry group of order six (since $\mathcal{S}$ reverses $\theta$, yielding $\mathcal{S} R_3 \mathcal{S}^{-1} = R_3^{-1}$) generated by azimuthal $2\pi/3$-rotation $R_3$ and axial half-period shift-reflect $\mathcal{S}$:
+\begin{align}
+  (R_3 u)(r, \theta, z) &= \big(u_r(r, \theta + \tfrac{2\pi}{3}, z),\; u_\theta(r, \theta + \tfrac{2\pi}{3}, z),\; u_z(r, \theta + \tfrac{2\pi}{3}, z)\big), \label{eq:sym_R3} \\
+  (\mathcal{S} u)(r, \theta, z) &= \big(u_r(r, -\theta, z + \tfrac{L_z}{2}),\; -u_\theta(r, -\theta, z + \tfrac{L_z}{2}),\; u_z(r, -\theta, z + \tfrac{L_z}{2})\big). \label{eq:sym_S_pipe}
+\end{align}
+Let $\VG = \{u \in V : g u = u \;\forall g \in \mathcal{G}\}$ and $\XG = \VG \times \R$. We emphasize that $\mathcal{G} = \langle R_3, \mathcal{S}\rangle$ is strictly larger in solution space than the \texttt{N3} symmetry class of Pringle, Duguet, and Kerswell \cite{PringleDuguetKerswell2009}, which additionally imposes the shift-and-rotate invariance $(\Omega_3 u)(r, \theta, z) = u(r, \theta + \pi/3, z + L_z/2)$. Invariance under $\Omega_3$ forces $(-1)^{m/3 + k} = 1$ on every Fourier mode $(m, k)$, so $(m, k) = (0, 1)$ must vanish identically for any \texttt{N3} wave. By contrast, all five certified solutions in Theorem~\ref{thm:main} have $\norm{u^*_{(0,1)}}_V \ge 0.0505 \gg r^*$, rigorously excluding \texttt{N3} from all five certified balls. (The archived data filenames retain the legacy prefix \texttt{n3\_Re*} and all ten \texttt{data/*.npz} field files retain the legacy scalar metadata \texttt{symmetry='N3'} solely for file-path and schema compatibility; the certified symmetry group is strictly $\mathcal{G} = \langle R_3, \mathcal{S}\rangle \cong D_3$ with \texttt{N3} excluded.)
+
+\begin{lemma}[$\mathcal{G}$-Equivariance, Canonical Orbits, and Smoothness Across $r = 0$]
+\label{lem:pipe_symmetry}
+The following statements hold:
+\begin{enumerate}
+  \item[\textnormal{(a)}] Every $g \in \mathcal{G}$ is a unitary operator on $H$ and $V$ fixing $u_{\mathrm{lam}}$ and $\hat{e}_z$, and $F(gu, c) = g F(u, c)$ for all $(u, c) \in V \times \R$. Hence $F$ maps $\XG$ into $\VG^*$, and any zero $(u^*, c^*) \in \XG$ of $F|_{\XG}$ satisfies $F(u^*, c^*) = 0$ in the full space $V^*$.
+  \item[\textnormal{(b)}] A real field $u \in V$ lies in $\VG$ if and only if $\hat{u}_{m, k} \equiv 0$ whenever $m \not\equiv 0 \pmod 3$, and for every $(m, k) \in 3\Z \times \Z$,
+  \begin{equation}
+  \label{eq:pipe_sym_fourier}
+    \hat{u}_{+, -m, k}(r) = (-1)^k \hat{u}_{-, m, k}(r), \qquad
+    \hat{u}_{-, -m, k}(r) = (-1)^k \hat{u}_{+, m, k}(r), \qquad
+    \hat{u}_{z, -m, k}(r) = (-1)^k \hat{u}_{z, m, k}(r).
+  \end{equation}
+  Combining \eqref{eq:helical_reality} and \eqref{eq:pipe_sym_fourier}, every $u \in \VG$ is uniquely determined by its canonical unsigned harmonics $(m, k) \in 3\Z_{\ge 0} \times \Z_{\ge 0}$, with orbit multiplicity $M_{\mathrm{orb}}(m, k) = 1$ for $(0, 0)$, $2$ when exactly one of $m, k$ vanishes, and $4$ when $m > 0$ and $k > 0$. Moreover, $\mathcal{S}$ pins azimuthal rotation (eliminating the $S^1_\theta$ rotation kernel), leaving only the one-dimensional axial translation symmetry $z \mapsto z + z_0$.
+  \item[\textnormal{(c)}] Every weak solution $(u^*, c^*) \in \XG$ of $F(u^*, c^*) = 0$ belongs to $C^\infty(\overline{\Omega})^3$ in Cartesian coordinates (including across the coordinate axis $r = 0$) with an associated pressure $p^* \in C^\infty(\overline{\Omega})$, solving \eqref{eq:pipe_nse_main} classically.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Direct substitution into \eqref{eq:pipe_F_def} confirms that $R_3$ and $\mathcal{S}$ preserve $\divop u = 0$, $u|_{r=1} = 0$, $u_{\mathrm{lam}}$, $\hat{e}_z$, and $\ip{\cdot}{\cdot}_V$. By averaging over the finite group $\mathcal{G}$ ($|\mathcal{G}| = 6$), $F(u, c)$ annihilates $\VG^\perp$ whenever $u \in \VG$, proving (a). Part~(b) follows directly by applying the Fourier transform to \eqref{eq:sym_R3}--\eqref{eq:sym_S_pipe} and observing that in Cartesian coordinates on the smooth cylinder $\Omega = D_1 \times [0, L_z)$ the axis $r = 0$ is an interior line with no boundary; standard elliptic bootstrap regularity for the steady 3D Navier--Stokes system on smooth domains with smooth Dirichlet boundary data \cite[Chapter~IX]{Galdi2011}, \cite[Chapter~II]{Temam2001} yields $u^* \in C^\infty(\overline{\Omega})^3$ and $p^* \in C^\infty(\overline{\Omega})$, proving (c).
+\end{proof}
+
+To eliminate the remaining one-dimensional axial translation symmetry without introducing any floating-point pinning residual, let $\phi_{\mathrm{pin}} \in \VG$ be a fixed unit-norm core Stokes eigenmode with axial wavenumber $k = 1$ selected to maximize $|\ip{\partial_z u_0}{\phi_{\mathrm{pin}}}_{L^2_\mu}|$, let $\mathcal{Y}_{\mathcal{G}} := \VG^* \times \R$ with Hilbert norm $\norm{(f, \eta)}_{\mathcal{Y}_{\mathcal{G}}} := (\norm{f}_{\VG^*}^2 + \eta^2)^{1/2}$, and define the augmented operator $\mathcal{F} : \XG \to \mathcal{Y}_{\mathcal{G}}$ by
+\begin{equation}
+\label{eq:augmented_F}
+  \mathcal{F}(u, c) := \Big(F(u, c),\; \Phi_{\mathrm{pin}}(u)\Big), \qquad
+  \Phi_{\mathrm{pin}}(u) := \ip{u - \bar{u}}{\phi_{\mathrm{pin}}}_V.
+\end{equation}
+Because $\Phi_{\mathrm{pin}}$ is affine in $u$ and centered at $\bar{u}$, it satisfies three exact identities: (i) $\Phi_{\mathrm{pin}}(\bar{u}) = 0$ identically (zero pinning residual), (ii) $D\Phi_{\mathrm{pin}}[h, \delta c] = \ip{h}{\phi_{\mathrm{pin}}}_V$ (a single unit row in the Stokes eigenbasis), and (iii) $D^2\Phi_{\mathrm{pin}} \equiv 0$ (zero contribution to the quadratic Lipschitz bound $M_2$ or to the truncation defect $\varepsilon_{\Delta L}$).
+
+\subsection{Exact \texorpdfstring{$r = 0$}{r=0} pole-regular, divergence-free weighted-Jacobi polynomial basis}
+A smooth Cartesian vector field on $D_1$ satisfies exact parity and pole-order conditions at $r = 0$ \cite{MeseguerTrefethen2003}: for each unsigned $(m \ge 0, k \ge 0)$, its helical Fourier amplitudes have the exact analytic form
+\begin{equation}
+\label{eq:pole_structure}
+  \hat{u}_{+, m, k}(r) = r^{m+1} A_+(r^2), \qquad
+  \hat{u}_{-, m, k}(r) = r^{|m-1|} A_-(r^2), \qquad
+  \hat{u}_{z, m, k}(r) = r^m A_z(r^2),
+\end{equation}
+where $A_+, A_-, A_z$ are smooth functions of $r^2 = \frac{1 + x}{2}$ ($x \in [-1, 1]$). For our stored finite-dimensional trial fields $\bar{u}$ and $u_0$, we take $A_+, A_-, A_z$ to be finite polynomials expanded in the weighted Jacobi polynomials $P_j^{(0, b)}(x)$ with $b = \max(0, m - 1)$ (normalized so $P_j^{(0, b)}(1) = 1$, giving $O(1)$ conditioning against the radial weight $r^{2(m-1)} r\,dr$), enforcing $u|_{r=1} = 0$ and $\divop u = 0$ \emph{identically} with zero $1/r$ division across all four $(m, k)$ symmetry classes:
+\begin{itemize}
+  \item \emph{Case $(m = 0, k = 0)$:} $\hat{u}_\pm = 0$, $\hat{u}_z = (1 - r^2) P_j^{(0, 0)}(x)$ (mean axial perturbation; $\mathcal{S}$ forces zero mean swirl).
+  \item \emph{Case $(m > 0, k = 0)$:} (a) axial streak $\hat{u}_z = r^m (1 - r^2) P_j^{(0, m-1)}(x)$, $\hat{u}_\pm = 0$; (b) in-plane roll generated by streamfunction $\psi = r^m (1 - r^2)^2 P_j^{(0, m-1)}(x) =: r^m \Psi(r^2)$, giving $\hat{u}_+ = -2 r^{m+1} \Psi'(r^2)$ and $\hat{u}_- = 2 r^{m-1}(m \Psi(r^2) + r^2 \Psi'(r^2))$.
+  \item \emph{Case $(m = 0, k > 0)$:} when $k$ is odd ($s_{\mathrm{ref}} = -1$), pure swirl $\hat{u}_+ = -\hat{u}_- = i r (1 - r^2) P_j^{(0, 0)}(x)$, $\hat{u}_z = 0$; when $k$ is even ($s_{\mathrm{ref}} = +1$), pure meridional $\hat{u}_+ = \hat{u}_- = r (1 - r^2)^2 P_j^{(0, 0)}(x) =: r \Psi(r^2)$, $\hat{u}_z = \frac{2i}{\kappa}(\Psi(r^2) + r^2 \Psi'(r^2))$.
+  \item \emph{Case $(m > 0, k > 0)$:} setting $A_\pm(r^2) = (1 - r^2) Q_\pm(r^2)$ with pairs $(Q_+, Q_-) \in \{(1, -1)\} \cup \{(P_j^{(0,m-1)} - 1, 0),\, (0, P_j^{(0,m-1)} - 1)\}_{j \ge 1}$ (so $A_+(1) = A_-(1) = 0$ and $A_+'(1) + A_-'(1) = 0$), and recovering $\hat{u}_z$ algebraically from \eqref{eq:helical_div} as
+  \begin{equation}
+  \label{eq:uz_algebraic}
+    \hat{u}_z(r) = \frac{i}{\kappa}\, r^m \Big((m+1) A_+(r^2) + r^2 A_+'(r^2) + A_-'(r^2)\Big).
+  \end{equation}
+\end{itemize}
+
+\begin{lemma}[Exact $\VG$ Membership and Pole Regularity of $\bar{u}$ and $u_0$]
+\label{lem:exact_poly_vg}
+For every finite collection of binary-dyadic coefficients in the basis above, the resulting velocity field $u$ belongs to $\VG \cap C^\infty(\overline{\Omega})^3$ identically: $u|_{r=1} = 0$, $\divop u = 0$, $u$ is a smooth Cartesian polynomial across $r = 0$, and $g u = u$ for all $g \in \mathcal{G}$. In particular, $U_0 := u_{\mathrm{lam}} - \bar{c}\hat{e}_z + u_0$ satisfies $\divop U_0 = 0$ and $(U_0)_r|_{r=1} = 0$ identically, whence
+\begin{equation}
+\label{eq:pipe_ibp_zero}
+  \int_\Omega \big((U_0\cdot\nabla)v\big)\cdot v\,d\mu = 0 \qquad \forall v \in V.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Because every basis function has the form \eqref{eq:pole_structure} with polynomials in $r^2$, transforming back to Cartesian components $(u_x, u_y, u_z)$ yields finite polynomials in $(x, y)$ multiplied by $e^{i\alpha k z}$, hence $C^\infty(\overline{\Omega})^3$ across $r = 0$. At $r = 1$, every $A_\pm$ carries a factor $(1 - r^2)$, and in the $(m > 0, k > 0)$ case $A_+(1) = A_-(1) = 0$ together with $Q_+(1) + Q_-(1) = 0$ yields $A_+'(1) + A_-'(1) = -(Q_+(1) + Q_-(1)) = 0$, so $\hat{u}_z(1) = 0$ by \eqref{eq:uz_algebraic}. Direct substitution into \eqref{eq:helical_div} using $\big(\partial_r + \frac{m+1}{r}\big)(r^{m+1} A_+(r^2)) = 2 r^m((m+1)A_+ + r^2 A_+')$ and $\big(\partial_r - \frac{m-1}{r}\big)(r^{m-1} A_-(r^2)) = 2 r^m A_-'$ cancels all $1/r$ terms algebraically and gives $(\divop u)_{m,k} \equiv 0$. Integration by parts on $\Omega$ with $\divop U_0 = 0$ and $(U_0)_r|_{r=1} = 0$ proves \eqref{eq:pipe_ibp_zero}. Direct $\ge 266$-bit FLINT/Arb evaluations of all $596$ canonical orbits of $\bar{u}$ and all $579$ canonical orbits of $u_0$ from the raw binary64 coefficient arrays confirm exact wall vanishing and divergence-free structure across all five points (Table~\ref{tab:arb_verification}).
+\end{proof}
+
+For each Reynolds number $\ReNum_P \in \{2048, 2112, \allowbreak 2176, \allowbreak 2240, 2304\}$, $\bar{u}$ has $596$ canonical $(m, k)$ orbits (at most $164$ radial basis functions per orbit, exact radial polynomial degree in $r$ at most $171$ of the pole-regular form $r^\nu A(r^2)$), while $u_0 \in \VG$ is an exact lower-degree projection ($579$ orbits, exact radial polynomial degree $\le 133$) chosen so that all base-field Chebyshev coefficients vanish identically above degree $133$ while keeping $\norm{\bar{u} - u_0}_V \sim 10^{-8}$.
+
+% ============================================================================
+\section{Radii-Polynomial Contraction and A Priori Cylindrical Bounds}
+\label{sec:radii_and_apriori}
+% ============================================================================
+
+Let $L^{(0)} : \XG \to \mathcal{Y}_{\mathcal{G}}$ denote the linearized augmented operator around $(u_0, \bar{c})$, namely
+\begin{equation}
+\label{eq:L0_def}
+  L^{(0)}[h, \delta c] := \Big(S h + B(U_0)h - \ReNum_P\,\delta c\,\PP(\partial_z u_0),\; \ip{h}{\phi_{\mathrm{pin}}}_V\Big),
+  \qquad U_0 := u_{\mathrm{lam}} - \bar{c}\hat{e}_z + u_0.
+\end{equation}
+Let $J_{\XG} : \XG \to \mathcal{Y}_{\mathcal{G}}$ be the isometric isomorphism $J_{\XG}(h, \delta c) := (S h, \gamma_c \delta c)$. In the $\XG$-orthonormal basis $\{(\Phi_j, 0)\}_{j \ge 1} \cup \{(0, \gamma_c^{-1})\}$ and $\mathcal{Y}_{\mathcal{G}}$-orthonormal basis $\{(S\Phi_j, 0)\}_{j \ge 1} \cup \{(0, 1)\}$, the operator $L := J_{\XG}^{-1} L^{(0)} : \XG \to \XG$ has pin row $\ip{h}{\phi_{\mathrm{pin}}}_V$ (a single unit entry), wave-speed column $(-\ReNum_P / \gamma_c)\PP(\partial_z u_0)$, and zero bottom-right entry. Once $L^{(0)}$ is proved to be a boundedly invertible isomorphism with $\norm{(L^{(0)})^{-1}}_{\mathcal{Y}_{\mathcal{G}}\to\XG} = \norm{L^{-1}}_{\XG\to\XG} \le K_0$, define the Newton-like fixed-point operator $T : \XG \to \XG$ by
+\[
+  T(w) := w - (L^{(0)})^{-1} \mathcal{F}(w), \qquad w = (u, c) \in \XG.
+\]
+
+\begin{theorem}[Augmented Traveling-Wave Radii-Polynomial Theorem]
+\label{thm:radii}
+Suppose $L^{(0)} : \XG \to \mathcal{Y}_{\mathcal{G}}$ is boundedly invertible with $\norm{(L^{(0)})^{-1}}_{\mathcal{Y}_{\mathcal{G}}\to\XG} \le K_0$, and suppose nonnegative constants $Y_0, Z_1, Z_2$ satisfy
+\begin{align}
+  \norm{T(\bar{w}) - \bar{w}}_{\XG} &\le K_0 \norm{F(\bar{u}, \bar{c})}_{V^*} \le Y_0, \label{eq:Y0_pipe} \\
+  \norm{I - (L^{(0)})^{-1} D\mathcal{F}(\bar{w})}_{\XG\to\XG} &\le K_0 \norm{D\mathcal{F}(\bar{w}) - L^{(0)}}_{\XG\to\mathcal{Y}_{\mathcal{G}}} \le K_0 \varepsilon_{\Delta L} \le Z_1, \label{eq:Z1_pipe} \\
+  \sup_{w \in \overline{B}_{\XG}(\bar{w}, r)} \norm{(L^{(0)})^{-1}\big(D\mathcal{F}(w) - D\mathcal{F}(\bar{w})\big)}_{\XG\to\XG} &\le Z_2 r \qquad \forall r > 0, \label{eq:Z2_pipe}
+\end{align}
+with $Z_2 = K_0 M_2$, where
+\begin{equation}
+\label{eq:M2_formula}
+  M_2 := \ReNum_P C_4^2 \left(1 + \sqrt{1 + \kappa_c^2}\right), \qquad \kappa_c := \frac{1}{\gamma_c C_4^2 j_{0,1}},
+\end{equation}
+and $C_4 > 0$ satisfies $\norm{u}_{L^4_\mu}^2 \le C_4^2 \norm{u}_V^2$ for all $u \in V$. Define the sharp quadratic radii polynomial
+\begin{equation}
+\label{eq:radii_poly_pipe}
+  p(r) := \frac{1}{2} Z_2 r^2 - (1 - Z_1)r + Y_0.
+\end{equation}
+If there exists $r^* > 0$ such that $p(r^*) < 0$ and $Z_1 + Z_2 r^* < 1$, then $T$ maps $\overline{B}_{\XG}(\bar{w}, r^*)$ into itself as a strict contraction with constant at most $Z_1 + Z_2 r^* < 1$, and there exists a unique $w^* = (u^*, c^*) \in \overline{B}_{\XG}(\bar{w}, r^*)$ such that $\mathcal{F}(w^*) = 0$. Furthermore, whenever $Z_1 < 1$ and $\Delta := (1 - Z_1)^2 - 2 Y_0 Z_2 > 0$ with exact roots $r_\pm^{\mathrm{root}} = \big((1 - Z_1) \pm \sqrt{\Delta}\big)/Z_2$, $w^*$ is the unique zero of $\mathcal{F}$ in $\overline{B}_{\XG}(\bar{w}, r)$ for every $r \in (r_-^{\mathrm{root}}, r_+^{\mathrm{root}})$ (since $p(r) < 0$ implies $Y_0 + Z_1 r + \frac{1}{2}Z_2 r^2 < r$, and any two fixed points $w_1, w_2 \in \overline{B}_{\XG}(\bar{w}, r)$ satisfy $\norm{w_1 - w_2} \le (Z_1 + \frac{1}{2}Z_2(\norm{w_1-\bar{w}}+\norm{w_2-\bar{w}}))\norm{w_1 - w_2} < \norm{w_1 - w_2}$ when $w_1 = w^*$ and $\norm{w_1 - \bar{w}} \le r_-^{\mathrm{root}}$, as $Z_1 + \frac{1}{2}Z_2(r_-^{\mathrm{root}} + r_+^{\mathrm{root}}) = 1$).
+\end{theorem}
+
+\begin{proof}
+Since $\Phi_{\mathrm{pin}}(\bar{u}) = 0$, $\norm{\mathcal{F}(\bar{w})}_{\mathcal{Y}_{\mathcal{G}}} = \norm{F(\bar{u}, \bar{c})}_{\VG^*} \le \norm{F(\bar{u}, \bar{c})}_{V^*}$, proving \eqref{eq:Y0_pipe}. For any $w = (u, c) \in \overline{B}_{\XG}(\bar{w}, r)$ and any $(v, \delta\tilde{c}) \in \XG$, set $\delta u = u - \bar{u}$ and $\delta c = c - \bar{c}$. Because $D\Phi_{\mathrm{pin}}$ is independent of $w$, $(D\mathcal{F}(w) - D\mathcal{F}(\bar{w}))(v, \delta\tilde{c}) = ((DF(u, c) - DF(\bar{u}, \bar{c}))(v, \delta\tilde{c}),\, 0)$. Pairing the first component with $\varphi \in V$ gives
+\[
+  \ip{(DF(u,c) - DF(\bar{u},\bar{c}))(v, \delta\tilde{c})}{\varphi}_{V^*,V}
+  = \ReNum_P \int_\Omega \Big((\delta u\cdot\nabla)v + (v\cdot\nabla)\delta u - \delta c\,\partial_z v - \delta\tilde{c}\,\partial_z \delta u\Big)\cdot\varphi\,d\mu.
+\]
+Integrating by parts on $(v\cdot\nabla)\delta u$ and $(\delta u\cdot\nabla)v$, applying H\"older's inequality with $\norm{\cdot}_{L^4_\mu}^2 \le C_4^2 \norm{\cdot}_V^2$, and applying Cauchy--Schwarz with \eqref{eq:disk_poincare} ($\norm{\partial_z v}_{L^2_\mu}\norm{\varphi}_{L^2_\mu} \le j_{0,1}^{-1}\norm{v}_V\norm{\varphi}_V$), we obtain
+\[
+  \big|\ip{(DF(u,c) - DF(\bar{u},\bar{c}))(v, \delta\tilde{c})}{\varphi}_{V^*,V}\big|
+  \le \ReNum_P \begin{pmatrix} x_1 & y_1 \end{pmatrix}
+  \begin{pmatrix} 2 C_4^2 & (\gamma_c j_{0,1})^{-1} \\ (\gamma_c j_{0,1})^{-1} & 0 \end{pmatrix}
+  \begin{pmatrix} x_2 \\ y_2 \end{pmatrix} \norm{\varphi}_V,
+\]
+where $x_1 = \norm{\delta u}_V$, $y_1 = \gamma_c |\delta c|$, $x_2 = \norm{v}_V$, and $y_2 = \gamma_c |\delta\tilde{c}|$. The spectral norm of the symmetric $2\times 2$ matrix $\begin{pmatrix} 2a & b \\ b & 0 \end{pmatrix}$ ($a = C_4^2$, $b = (\gamma_c j_{0,1})^{-1}$) is exactly $a + \sqrt{a^2 + b^2} = C_4^2(1 + \sqrt{1 + \kappa_c^2})$. Thus $\norm{D\mathcal{F}(w) - D\mathcal{F}(\bar{w})}_{\XG\to\mathcal{Y}_{\mathcal{G}}} \le M_2 \norm{w - \bar{w}}_{\XG}$, establishing \eqref{eq:Z2_pipe}.
+
+Integrating $DT(\bar{w} + t(w - \bar{w}))$ along $t \in [0, 1]$ yields, for every $w \in \overline{B}_{\XG}(\bar{w}, r)$,
+\[
+  \norm{T(w) - \bar{w}}_{\XG}
+  \le \norm{T(\bar{w}) - \bar{w}}_{\XG} + \int_0^1 \big(Z_1 + Z_2 t \norm{w - \bar{w}}_{\XG}\big)\norm{w - \bar{w}}_{\XG}\,dt
+  \le Y_0 + Z_1 r + \frac{1}{2} Z_2 r^2 = r + p(r).
+\]
+Hence $p(r^*) < 0$ implies $T(\overline{B}_{\XG}(\bar{w}, r^*)) \subset \overline{B}_{\XG}(\bar{w}, r^*)$, while $Z_1 + Z_2 r^* < 1$ makes $T$ a strict contraction on $\overline{B}_{\XG}(\bar{w}, r^*)$. The Banach fixed-point theorem gives a unique zero $w^* \in \overline{B}_{\XG}(\bar{w}, r^*)$, which solves $F(u^*, c^*) = 0$ in $V^*$ by Lemma~\ref{lem:pipe_symmetry}(a). Finally, for any second fixed point $w_2 \in \overline{B}_{\XG}(\bar{w}, r)$ with $r < r_+^{\mathrm{root}}$, integrating $DT((1-t)w^* + t w_2)$ gives
+\begin{align*}
+  \norm{w_2 - w^*}_{\XG}
+  &= \norm{T(w_2) - T(w^*)}_{\XG}
+   \le \left(Z_1 + Z_2\int_0^1 \big((1-t) r_-^{\mathrm{root}} + t r\big)\,dt\right)\norm{w_2 - w^*}_{\XG} \\
+  &= \left(Z_1 + \frac{Z_2}{2}(r_-^{\mathrm{root}} + r)\right)\norm{w_2 - w^*}_{\XG}.
+\end{align*}
+Because $r_-^{\mathrm{root}} + r_+^{\mathrm{root}} = 2(1 - Z_1)/Z_2$, we have $Z_1 + \frac{1}{2}Z_2(r_-^{\mathrm{root}} + r) < Z_1 + (1 - Z_1) = 1$, forcing $w_2 = w^*$.
+\end{proof}
+
+We now derive each explicit analytical constant in $\ge 266$-bit FLINT/Arb arithmetic.
+
+\begin{lemma}[Anisotropic Cylindrical Vector Sobolev Constant $C_4^2$]
+\label{lem:cyl_sobolev}
+For every $u \in V$ on $\Omega = D_1 \times [0, L_z)$ with normalized measure $d\mu = (\pi L_z)^{-1} r\,dr\,d\theta\,dz$,
+\[
+  \norm{u}_{L^4_\mu}^2 := \left(\int_\Omega |u|^4\,d\mu\right)^{1/2} \le C_4^2 \norm{u}_V^2,
+\]
+where
+\begin{equation}
+\label{eq:cyl_C4_formula}
+  C_4^4 := \max_{t \in [0, 1]} \frac{\pi}{2}\, t \left(\frac{t}{j_{0,1}^2} + \frac{L_z}{j_{0,1}}\sqrt{t(1 - t)}\right).
+\end{equation}
+For $\alpha = 39/16$ ($L_z = 32\pi / 39$), rigorous interval subdivision over $4{,}096$ subintervals in $\ge 266$-bit Arb yields $j_{0,1} \ge 2.4048255$ and $C_4^2 \le 0.8447574$.
+\end{lemma}
+
+\begin{proof}
+Consider first any scalar function $f \in H^1_{\mathrm{per}}(\Omega)$ vanishing on $\partial D_1 \times [0, L_z)$. Extending $g(\cdot) = f(\cdot, z) \in H_0^1(D_1)$ by zero to $\R^2$, the fundamental theorem of calculus gives $g(x, y)^2 = \int_{-\infty}^x 2 g \partial_x g\,ds = -\int_x^\infty 2 g \partial_x g\,ds \le \int_{-\infty}^\infty |g(s, y)|\,|\partial_x g(s, y)|\,ds$ and analogously in $y$. Multiplying the two bounds, integrating over $\R^2$, and using Cauchy--Schwarz plus $ab \le \frac{1}{2}(a^2 + b^2)$ yields the two-dimensional Ladyzhenskaya inequality $\iint_{D_1} |g|^4\,dx\,dy \le \frac{1}{2}\norm{g}_{L^2(D_1)}^2 \norm{\nabla_{xy} g}_{L^2(D_1)}^2$. Dividing by $\pi$ converts to the normalized disk measure $d\mu_{D_1} = \pi^{-1}dx\,dy$ (norm $\norm{\cdot}_{L^2_{\mu_{D_1}}}$):
+\[
+  \int_{D_1} |f(\cdot, z)|^4\,d\mu_{D_1} \le \frac{\pi}{2}\norm{f(\cdot, z)}_{L^2_{\mu_{D_1}}}^2 \norm{\nabla_{xy} f(\cdot, z)}_{L^2_{\mu_{D_1}}}^2.
+\]
+Next, let $h(z) := \norm{f(\cdot, z)}_{L^2_{\mu_{D_1}}}^2$. Choosing $z_0 \in [0, L_z)$ such that $h(z_0) = L_z^{-1}\int_0^{L_z} h(s)\,ds = \norm{f}_{L^2_\mu}^2$ and integrating along the complementary arc of $\R / L_z\Z$ between $z_0$ and $z$ with smaller total variation $\int |h'(s)|\,ds$ (equivalently averaging the two complementary arcs) gives
+\[
+  \sup_{z \in [0, L_z)} h(z) \le \norm{f}_{L^2_\mu}^2 + \frac{1}{2}\int_0^{L_z} |h'(s)|\,ds
+  \le \norm{f}_{L^2_\mu}^2 + L_z \norm{f}_{L^2_\mu}\norm{\partial_z f}_{L^2_\mu}.
+\]
+Averaging the disk bound over $z \in [0, L_z)$, pulling out $\sup_z h(z)$, and applying \eqref{eq:disk_poincare} ($\norm{f}_{L^2_\mu} \le j_{0,1}^{-1}\norm{\nabla_{xy} f}_{L^2_\mu}$) yields
+\[
+  \norm{f}_{L^4_\mu}^4 \le \frac{\pi}{2}\norm{\nabla_{xy} f}_{L^2_\mu}^2 \left(\frac{1}{j_{0,1}^2}\norm{\nabla_{xy} f}_{L^2_\mu}^2 + \frac{L_z}{j_{0,1}}\norm{\nabla_{xy} f}_{L^2_\mu}\norm{\partial_z f}_{L^2_\mu}\right).
+\]
+Setting $t := \norm{\nabla_{xy} f}_{L^2_\mu}^2 / \norm{\nabla f}_{L^2_\mu}^2 \in [0, 1]$ gives $\norm{f}_{L^4_\mu}^4 \le C_4^4 \norm{\nabla f}_{L^2_\mu}^4$ with \eqref{eq:cyl_C4_formula}. For a vector field $u = (u_x, u_y, u_z)^T \in V$, Minkowski's inequality in $L^2_\mu$ applied to $|u|^2 = u_x^2 + u_y^2 + u_z^2$ yields $\norm{u}_{L^4_\mu}^2 \le \sum_{j=1}^3 \norm{u_j}_{L^4_\mu}^2 \le C_4^2 \norm{u}_V^2$ with no extra dimension factor. Evaluating the monotone interval enclosure of \eqref{eq:cyl_C4_formula} over $4{,}096$ subintervals in $\ge 266$-bit Arb yields $C_4^2 \le 0.84475737 < 0.8447574$.
+\end{proof}
+
+\begin{lemma}[Exact Augmented Operator Truncation Defect $\varepsilon_{\Delta L}$]
+\label{lem:eps_dL_pipe}
+Let $\delta u := \bar{u} - u_0 \in \VG$. The difference between the exact Fr\'echet derivative $D\mathcal{F}(\bar{u}, \bar{c})$ and the truncated linearization $L^{(0)}$ satisfies
+\begin{equation}
+\label{eq:eps_dL_aug}
+  \norm{D\mathcal{F}(\bar{u}, \bar{c}) - L^{(0)}}_{\XG\to\mathcal{Y}_{\mathcal{G}}}
+  \le \varepsilon_{\Delta L} := \ReNum_P \sqrt{(2 C_4^2)^2 + \left(\frac{1}{\gamma_c j_{0,1}}\right)^2}\,\norm{\bar{u} - u_0}_V.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Because $D\Phi_{\mathrm{pin}}$ is independent of $u$, for any $(v, \delta c) \in \XG$ and $\varphi \in V$,
+\[
+  \ip{(DF(\bar{u}, \bar{c}) - L^{(0)}_1)[v, \delta c]}{\varphi}_{V^*,V}
+  = \ReNum_P \int_\Omega \Big((\delta u\cdot\nabla)v + (v\cdot\nabla)\delta u - \delta c\,\partial_z \delta u\Big)\cdot\varphi\,d\mu.
+\]
+Bounding the first two terms by $2\ReNum_P C_4^2 \norm{\delta u}_V \norm{v}_V \norm{\varphi}_V$ and the phase-speed column perturbation by $\ReNum_P |\delta c|\,\norm{\partial_z \delta u}_{L^2_\mu}\norm{\varphi}_{L^2_\mu} \le \ReNum_P (\gamma_c j_{0,1})^{-1}\norm{\delta u}_V (\gamma_c |\delta c|)\norm{\varphi}_V$ via \eqref{eq:disk_poincare}, Cauchy--Schwarz on $(\norm{v}_V, \gamma_c |\delta c|)$ yields \eqref{eq:eps_dL_aug}. Since $\bar{u}$ and $u_0$ have exact pole-regular polynomial components $r^\nu A(r^2)$ of radial degree $\le 171$ in $r$, the integrand of $\norm{\bar{u} - u_0}_V^2 = \ip{-\Delta(\bar{u} - u_0)}{\bar{u} - u_0}_{L^2_\mu}$ is an exact polynomial in $r^2$ of degree $\le 171 < 351$ and is integrated with zero quadrature error by $176$-node Gauss--Legendre quadrature in $x = 2r^2 - 1$ in $\ge 266$-bit Arb.
+\end{proof}
+
+\begin{lemma}[Second-Order Trilinear Cylindrical Strain Coercivity $S_{\max}(U_0)$]
+\label{lem:pipe_strain}
+Let $S(U_0) = \frac{1}{2}(\nabla U_0 + \nabla U_0^T)$ be the symmetric strain-rate tensor of $U_0 = u_{\mathrm{lam}} - \bar{c}\hat{e}_z + u_0$ in the orthonormal cylindrical frame $(\hat{e}_r, \hat{e}_\theta, \hat{e}_z)$, and let the six complex gradient fields
+\[
+  (b_0, b_1, b_2, b_3, b_4, b_5) := \Big(\partial_r u_{0,+},\; \frac{\partial_\theta u_{0,+} + i u_{0,+}}{r},\; \partial_z u_{0,+},\; \partial_r U_{0,z},\; \frac{1}{r}\partial_\theta U_{0,z},\; \partial_z U_{0,z}\Big)
+\]
+be expanded in Fourier--Chebyshev series $b_i(r, \theta, z) = \sum_{m, k, n} \hat{b}^{(i)}_{m, k, n} e^{i(m\theta + \alpha k z)} T_n(r)$ ($n \le 133$). On the uniform fundamental-sector grid $\mathcal{G}_{\mathrm{str}}$ of $(N_r + 1) \times N_\phi \times N_z = 4097 \times 256 \times 256$ points ($268{,}500{,}992$ points covering $[0, 1] \times [0, 2\pi/3) \times [0, L_z)$ with spacings $h_r = 1/N_r$, $h_\theta = 2\pi/(3 N_\phi)$, $h_z = L_z/N_z$), define
+\begin{equation}
+\label{eq:pipe_peano}
+  \varepsilon_{S,\mathrm{lip}} := \frac{h_r^2}{8}\norm{d^{(r)}}_2 + \frac{h_\theta^2}{8}\norm{d^{(\theta)}}_2 + \frac{h_z^2}{8}\norm{d^{(z)}}_2,
+\end{equation}
+where $d^{(r)}_i = \sum |\hat{b}^{(i)}_{m,k,n}|\,\frac{n^2(n^2-1)}{3}$, $d^{(\theta)}_i = \sum |\hat{b}^{(i)}_{m,k,n}|\,m^2$, and $d^{(z)}_i = \sum |\hat{b}^{(i)}_{m,k,n}|\,(\alpha k)^2$ ($i = 0, \dots, 5$). If $S(U_0)(p) + S_{\mathrm{grid}} I_3 \succ 0$ at every $p \in \mathcal{G}_{\mathrm{str}}$, then for all $v \in V$,
+\begin{equation}
+\label{eq:pipe_strain_coerc}
+  \ip{B(U_0)v}{v}_{V^*,V} = \ReNum_P \int_\Omega v^T S(U_0) v\,d\mu \ge -\ReNum_P S_{\max}(U_0)\norm{v}_{L^2_\mu}^2,
+  \qquad S_{\max}(U_0) := S_{\mathrm{grid}} + \varepsilon_{S,\mathrm{lip}}.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+In the orthonormal cylindrical frame, the six entries of $S(U_0)$ are $S_{rr} = \operatorname{Re}(b_0)$, $S_{\theta\theta} = \operatorname{Im}(b_1)$, $S_{zz} = \operatorname{Re}(b_5)$, $S_{r\theta} = \frac{1}{2}(\operatorname{Im}(b_0) + \operatorname{Re}(b_1))$, $S_{rz} = \frac{1}{2}(\operatorname{Re}(b_3) + \operatorname{Re}(b_2))$, and $S_{\theta z} = \frac{1}{2}(\operatorname{Re}(b_4) + \operatorname{Im}(b_2))$. For any real linear differential operator $D \in \{\partial_{rr}, \partial_{\theta\theta}, \partial_{zz}\}$, writing $D b_i = x_i + i y_i$ gives the exact algebraic inequality
+\[
+  (D S_{rr})^2 + (D S_{\theta\theta})^2 + 2(D S_{r\theta})^2
+  = x_0^2 + y_1^2 + \tfrac{1}{2}(y_0 + x_1)^2 \le x_0^2 + y_1^2 + y_0^2 + x_1^2 = |D b_0|^2 + |D b_1|^2,
+\]
+and likewise $2(D S_{rz})^2 + 2(D S_{\theta z})^2 + (D S_{zz})^2 \le |D b_2|^2 + |D b_3|^2 + |D b_4|^2 + |D b_5|^2$. Summing gives $\norm{D S(U_0)}_F \le \big(\sum_{i=0}^5 |D b_i|^2\big)^{1/2}$. By Markov's inequality $\norm{T_n''}_{L^\infty([-1,1])} = n^2(n^2-1)/3$, the trilinear Peano remainder on each grid cell satisfies $\norm{S(p) - I_{\mathrm{trilin}} S(p)}_2 \le \norm{S(p) - I_{\mathrm{trilin}} S(p)}_F \le \varepsilon_{S,\mathrm{lip}}$. Because $R_3$ leaves the spectrum of $S(U_0)$ invariant and the positive-definite cone is convex, $S(v) + S_{\mathrm{grid}} I_3 \succ 0$ at all eight cell vertices implies $I_{\mathrm{trilin}} S(p) + S_{\mathrm{grid}} I_3 \succ 0$ throughout the cell, so $\lambda_{\min}(S(U_0)(p)) \ge -S_{\max}(U_0)$ everywhere on $\overline{\Omega}$. Combining with \eqref{eq:pipe_ibp_zero} yields \eqref{eq:pipe_strain_coerc}.
+\end{proof}
+
+% ============================================================================
+\section{Cylindrical Bessel--Stokes Eigenbasis, Collar-Identity Coercivity, and Quadrature Error}
+\label{sec:stokes_collar}
+% ============================================================================
+
+\subsection{Exact four-shell cylindrical Bessel--Stokes eigenbasis}
+While $S : \VG \to \VG^*$ is a Riesz isometry between $\VG$ and its dual, the compact embedding $\VG \hookrightarrow H_{\mathcal{G}}$ makes the $L^2_\mu$-realization of the cylindrical Stokes inverse $S_{L^2}^{-1} : H_{\mathcal{G}} \to H_{\mathcal{G}}$ compact, positive, and self-adjoint, yielding a complete $\VG$-orthonormal eigenbasis $\{\Phi_j\}_{j=1}^\infty$ solving $-\Delta \Phi_j + \nabla q_j = \lambda_j \Phi_j$ with $\divop \Phi_j = 0$, $\Phi_j|_{r=1} = 0$, and $\ip{\Phi_i}{\Phi_j}_V = \delta_{ij}$ ($\ip{\Phi_i}{\Phi_j}_{L^2_\mu} = \lambda_j^{-1}\delta_{ij}$). Separating variables in $(m, k) \in 3\Z_{\ge 0} \times \Z_{\ge 0}$ with $\lambda = \gamma^2 + \kappa^2$ ($\kappa = \alpha k$, $\gamma > 0$), every eigenmode has an exact closed form in terms of Bessel functions $J_\nu(\gamma r)$ and modified Bessel ratios $I_\nu(\kappa r) / I_{m-1}(\kappa)$:
+\begin{itemize}
+  \item \emph{Case $(m = 0, k = 0)$:} $\hat{u}_z = J_0(\gamma r)$, $\hat{u}_\pm = 0$, with $J_0(\gamma) = 0$.
+  \item \emph{Case $(m > 0, k = 0)$:} axial modes $\hat{u}_z = J_m(\gamma r)$ ($J_m(\gamma) = 0$) and in-plane roll modes $\hat{u}_+ = J_{m+1}(\gamma r)$, $\hat{u}_- = J_{m-1}(\gamma r) - J_{m-1}(\gamma) r^{m-1}$ ($J_{m+1}(\gamma) = 0$).
+  \item \emph{Case $(m = 0, k > 0)$:} odd-$k$ swirl modes $\hat{u}_+ = -\hat{u}_- = i J_1(\gamma r)$ ($J_1(\gamma) = 0$); even-$k$ meridional modes $\hat{u}_+ = \hat{u}_- = \rho_1 J_1(\gamma r) - J_1(\gamma) \frac{I_1(\kappa r)}{I_0(\kappa)}$, $\hat{u}_z = i\big(\frac{\gamma}{\kappa}\rho_1 J_0(\gamma r) - J_1(\gamma)\frac{I_0(\kappa r)}{I_0(\kappa)}\big)$ with $\rho_1 = I_1(\kappa)/I_0(\kappa)$ and characteristic equation $J_1(\gamma) - \frac{\gamma}{\kappa}\rho_1 J_0(\gamma) = 0$.
+  \item \emph{Case $(m > 0, k > 0)$:} coupled modes with $\rho_0 = I_m(\kappa)/I_{m-1}(\kappa)$, $\rho_+ = I_{m+1}(\kappa)/I_{m-1}(\kappa)$,
+  \begin{align*}
+    \hat{u}_+(r) &= c_+ J_{m+1}(\gamma r) + p_{\mathrm{sc}} \frac{I_{m+1}(\kappa r)}{I_{m-1}(\kappa)}, \qquad
+    \hat{u}_-(r) = c_- J_{m-1}(\gamma r) + p_{\mathrm{sc}} \frac{I_{m-1}(\kappa r)}{I_{m-1}(\kappa)}, \\
+    \hat{u}_z(r) &= \frac{i\gamma}{2\kappa}(c_+ - c_-) J_m(\gamma r) + i p_{\mathrm{sc}} \frac{I_m(\kappa r)}{I_{m-1}(\kappa)},
+  \end{align*}
+  where $c_+ = \rho_+ J_{m-1}(\gamma)$, $c_- = J_{m+1}(\gamma)$, $p_{\mathrm{sc}} = -J_{m+1}(\gamma) J_{m-1}(\gamma)$, and $\gamma > 0$ solves the no-slip determinant equation
+  \begin{equation}
+  \label{eq:bessel_det}
+    \det_{m,k}(\gamma) := \frac{2\kappa}{\gamma} J_{m+1}(\gamma) J_{m-1}(\gamma)\rho_0 - J_m(\gamma)\big(\rho_+ J_{m-1}(\gamma) - J_{m+1}(\gamma)\big) = 0.
+  \end{equation}
+\end{itemize}
+Every root $\gamma$ up to $R_{\mathrm{ext}} = 128$ is rigorously bracketed by sign-change intermediate value theorem (IVT) in $\ge 266$-bit FLINT/Arb (zero underflow in $I_\nu(\kappa)$ even at $m = 117$ and $\kappa = 126$), and every eigenmode's continuous radial norm squared $\int_0^1 2r \big(\frac{1}{2}(|\hat{u}_+|^2 + |\hat{u}_-|^2) + |\hat{u}_z|^2\big)\,dr$ is evaluated directly in $\ge 266$-bit FLINT/Arb via exact closed-form analytical Lommel/Bessel integrals ($\int_0^1 2r J_\nu(\gamma r)^2\,dr = J_\nu(\gamma)^2 - J_{\nu-1}(\gamma)J_{\nu+1}(\gamma)$, $\int_0^1 2r I_\nu(\kappa r)^2\,dr = I_\nu(\kappa)^2 - I_{\nu-1}(\kappa)I_{\nu+1}(\kappa)$, $\int_0^1 2r J_\nu(\gamma r)I_\nu(\kappa r)\,dr = \frac{2}{\gamma^2+\kappa^2}(\kappa J_\nu(\gamma)I_{\nu+1}(\kappa) + \gamma J_{\nu+1}(\gamma)I_\nu(\kappa))$, and $\int_0^1 2r^m J_{m-1}(\gamma r)\,dr = \frac{2}{\gamma} J_m(\gamma)$) before taking the reciprocal square root---eliminating all eigenmode-normalization quadrature error identically. Because tail coercivity $\alpha_\infty = 1 - \ReNum_P S_{\max}(U_0)/R_N^2$ in Theorem~\ref{thm:collar_coercivity} requires that \emph{no} cylindrical Stokes eigenvalue with $\lambda \le R_N^2 = 96^2$ be omitted from $V_c \oplus V_{\mathrm{col}}$, we prove catalog completeness unconditionally on CPU by rigorous interval root counting.
+
+\begin{proposition}[Rigorous Arb Completeness of the Cylindrical Stokes Catalog for $\lambda \le 96^2$]
+\label{prop:catalog_complete}
+For $\alpha = 39/16$ and $\mathcal{G} = \langle R_3, \mathcal{S}\rangle$, the discrete cylindrical Bessel--Stokes eigenbasis in $V_c \oplus V_{\mathrm{col}}$ ($\lambda \le R_N^2 = 96^2$) contains exactly $38{,}832$ real $\mathcal{G}$-symmetric eigenmodes ($n_c = 20{,}661$ with $\lambda \le 78^2$ and $n_{\mathrm{col}} = 18{,}171$ with $78^2 < \lambda \le 96^2$), with $0$ missed and $0$ spurious eigenvalues. Moreover, the proof of Theorem~\ref{thm:main} does \emph{not} require catalog completeness on the extended shell $96 < R \le 128$.
+\end{proposition}
+
+\begin{proof}
+In every canonical harmonic sector $(m, k) \in 3\Z_{\ge 0} \times \Z_{\ge 0}$, the componentwise Dirichlet Poincar\'e inequality on $D_1$ gives $\lambda \ge (\alpha k)^2 + j_{\max(0, m-1), 1}^2 \ge \lambda_{\mathrm{lb}}^{\mathrm{cons}}(m, k) := (\alpha k)^2 + (j_{0,1}\text{ if }m=0\text{ else }m - 1)^2$, where $j_{0,1} > 2.4048255$ is independently certified as the \emph{first} positive zero of $J_0$ in $\ge 266$-bit Arb (proving $J_0 > 0$ on $[0, 1]$ and $J_0' = -J_1 < 0$ on $[1, j_{0,1}^{\mathrm{lo}}]$; the standalone zero helper is verified across all integer orders $0 \le \nu \le 126$ at $120$-digit precision, including all $43$ orders required by these waves, with the direct first-ordinal positivity proof specific to $\nu = 0$) and $j_{\nu,1} > \nu$ for all $\nu \ge 1$ \cite{Watson1944}. Using the conservative $m - 1$ floor yields $1{,}040$ active sectors at $R_N = 96$ (and $1{,}821$ at $R_{\mathrm{ext}} = 128$), compared with $939$ (resp.\ $1{,}674$) under the sharper Bessel-zero floor $j_{m-1,1}$; checking the extra sectors is strictly conservative, and every sector outside the $1{,}040$ active sectors is rigorously excluded by verifying $\lambda_{\mathrm{lb}}^{\mathrm{cons}}(m, k) > 96^2$ on all $41$ boundary exterior sectors (and monotonicity in $m, k$).
+
+On each of the $1{,}040$ active sectors, $\gamma = 0$ ($\lambda = \kappa^2$) and $0 < \gamma < j_{\max(0,m-1),1}$ yield no nonzero eigenfunction (Dirichlet Poincar\'e rules out $\lambda < \lambda_{\mathrm{lb}}$, and $\gamma = 0$ forces harmonic pressure with zero velocity by maximum principle). For $k = 0$ (axial $J_m(\gamma) = 0$ and roll $J_{m+1}(\gamma) = 0$) and $(m = 0, k\text{ odd})$ (swirl $J_1(\gamma) = 0$), every positive root of $J_\nu$ is simple by Bessel's ODE. For $(m = 0, k\text{ even})$ and $(m > 0, k > 0)$, linear independence of $J_\nu(\gamma r)$ and $I_\nu(\kappa r)$ on $(0, 1)$ for $\gamma > 0$ excludes non-physical zeros; in the coupled $(m > 0, k > 0)$ case the boundary matrix has rank $\ge 2$ for every $\gamma > 0$ (because $J_{m-1}(\gamma) = J_{m+1}(\gamma) = 0$ implies $J_m(\gamma) = J_m'(\gamma) = 0$ by Bessel recurrences, contradicting $J_m \not\equiv 0$), so every positive root of \eqref{eq:bessel_det} corresponds to a unique one-dimensional eigenmode in the canonical sector (multiplicity $2$ for real $\mathcal{G}$ phase pairs when $k > 0$, and $1$ when $k = 0$). Covering $[g_{\mathrm{start}}, \sqrt{96^2 - \kappa^2} + 0.05] \supset [j_{\max(0,m-1),1}, \sqrt{96^2 - \kappa^2}]$ (with $g_{\mathrm{start}} \in \{2, m, m+1, m-1\} < j_{\max(0,m-1),1}$; for $J_1$ on $(0, 2]$, the alternating series gives $J_1(\gamma) > \frac{\gamma}{2}(1 - \frac{\gamma^2}{8}) > 0$) across all $1{,}040$ active sectors by $459{,}817$ subintervals in $\ge 266$-bit FLINT/Arb (\texttt{scripts/verify\_stokes\_catalog\_completeness.py}) proves on every subinterval $I$ either $0 \notin D(I)$ or ($0 \notin D'(I)$ with at most one endpoint sign change), verifies strict Arb sign-change root containment inside the intersection of every submitted $[\gamma_{\mathrm{lo}}, \gamma_{\mathrm{hi}}]$ bracket with the inward pullback of its reported $[\lambda_{\mathrm{lo}}, \lambda_{\mathrm{hi}}]$ interval ($\gamma = \sqrt{\max(0, \lambda - \kappa^2)}$) as well as boundary-shell separation at both $78^2$ and $96^2$, leaving $0$ undecided cells, a minimum spectral gap $\ge 0.16084$ to the shell boundaries $\lambda \in \{78^2, 96^2\}$ (and $\ge 0.57112$ to $\lambda = 96^2$), and an exact $1$-to-$1$ bijection with all $38{,}832$ real catalog modes ($0$ mismatches).
+
+Finally, on the extended shell $96 < R \le 128$, let $\mathcal{C}_{\mathrm{ext}} \subset V_{\mathrm{tail}}$ be any finite $V$-orthonormal set of certified eigenmodes with $\lambda > 96^2$. Because $V_{\mathrm{tail}} = \operatorname{span}(\mathcal{C}_{\mathrm{ext}}) \oplus (\operatorname{span}(\mathcal{C}_{\mathrm{ext}})^\perp \cap V_{\mathrm{tail}})$ is an exact orthogonal decomposition and the complementary-energy far-tail bound subtracts the nonnegative captured energy $\mathrm{cap}_{\mathrm{sq}} = \sum_{\Phi_r \in \mathcal{C}_{\mathrm{ext}}} |\ip{g}{\Phi_r}|^2 \ge 0$, omitting any mode from $\mathcal{C}_{\mathrm{ext}}$ does not increase $\mathrm{cap}_{\mathrm{sq}}$ and therefore does not decrease (only weakens conservatively) $d_{1,\mathrm{far}}$ and $d_{2,\mathrm{far}}$, while the sum $d_{1,\mathrm{ext}}^2 + d_{1,\mathrm{far}}^2$ remains a valid upper bound on $\norm{L_{\mathrm{tail},c}}_2^2$. In addition, executing the same $\ge 266$-bit Arb root-counting verifier up to $R_{\mathrm{ext}} = 128$ across all $1{,}821$ active sectors ($948{,}578$ Arb cells, $0$ undecided) certifies all $92{,}946$ real catalog modes with $0$ mismatches and strictly disjoint brackets ($0$ duplicate modes), confirming directly that $\mathcal{C}_{\mathrm{ext}}$ is both complete and duplicate-free.
+\end{proof}
+
+Partitioning $\VG$ by spectral radius into four orthogonal shells
+\begin{equation}
+\label{eq:four_shells}
+  \VG = V_c \oplus V_{\mathrm{col}} \oplus V_{\mathrm{ext}} \oplus V_{\mathrm{far}},
+  \qquad R_c = 78,\quad R_N = 96,\quad R_{\mathrm{ext}} = 128,
+\end{equation}
+produces $n_c = 20{,}661$ core modes ($\lambda \le 78^2$), $n_{\mathrm{col}} = 18{,}171$ collar modes ($78^2 < \lambda \le 96^2$), $n_{\mathrm{ext}} = 54{,}114$ extended modes ($96^2 < \lambda \le 128^2$, totaling $92{,}946$ discrete modes), and the infinite tail $V_{\mathrm{tail}} = V_{\mathrm{ext}} \oplus V_{\mathrm{far}}$ ($\lambda > 96^2$). Let $X_c := V_c \times \R$ ($\dim X_c = n_c + 1 = 20{,}662$) so that $\XG = X_c \oplus V_{\mathrm{col}} \oplus V_{\mathrm{tail}}$.
+
+\subsection{Collar-Identity coercivity and Fredholm invertibility}
+By Lemma~\ref{lem:pipe_strain}, every $v \in V$ supported on Stokes eigenvalues $\lambda > R^2$ satisfies $\ip{L^{(0)}_1 v}{v} = \norm{v}_V^2 + \ip{B(U_0)v}{v} \ge (1 - \ReNum_P S_{\max}(U_0)/R^2)\norm{v}_V^2$. Across all five Reynolds numbers $\ReNum_P \in \{2048, \dots, 2304\}$, the coercivity scale $R^* := \sqrt{\ReNum_P S_{\max}(U_0)} \le 51.80$ lies strictly below $R_c = 78$ ($R^* \le 49.04$ at $\ReNum_P = 2048$), so both the collar and tail blocks of $L^{(0)}$ are strictly coercive:
+\begin{equation}
+\label{eq:alpha_col_inf}
+  \alpha_{\mathrm{col}} := 1 - \frac{\ReNum_P S_{\max}(U_0)}{R_c^2} > 0.55, \qquad
+  \alpha_\infty := 1 - \frac{\ReNum_P S_{\max}(U_0)}{R_N^2} > 0.70
+\end{equation}
+(with $\alpha_{\mathrm{col}} > 0.60$ and $\alpha_\infty > 0.73$ at $\ReNum_P = 2048$).
+Write the operator $L := J_{\XG}^{-1} L^{(0)} : \XG \to \XG$ in $3 \times 3$ block form on $X_c \oplus V_{\mathrm{col}} \oplus V_{\mathrm{tail}}$ as
+\[
+  L = \begin{pmatrix} L_{cc} & L_{c,\mathrm{col}} & L_{c,\mathrm{tail}} \\ L_{\mathrm{col}, c} & L_{\mathrm{col},\mathrm{col}} & L_{\mathrm{col},\mathrm{tail}} \\ L_{\mathrm{tail}, c} & L_{\mathrm{tail},\mathrm{col}} & L_{\mathrm{tail},\mathrm{tail}} \end{pmatrix}.
+\]
+To invert $L$ without ever inverting the $18{,}171 \times 18{,}171$ collar block $L_{\mathrm{col},\mathrm{col}}$, we introduce a block-triangular Collar-Identity symmetrizer: given a binary64 approximate core inverse $A_c \in \R^{(n_c+1)\times(n_c+1)}$ and a scalar weight $\tau > 0$, define the block operator $W : \XG \to \XG$ by
+\begin{equation}
+\label{eq:symmetrizer_W}
+  W := \begin{pmatrix} \tau A_c & 0 & 0 \\ W_{c,\mathrm{col}}^T & I_{\mathrm{col}} & 0 \\ 0 & 0 & I_{\mathrm{tail}} \end{pmatrix},
+\end{equation}
+where $W_{c,\mathrm{col}}^T \in \R^{n_{\mathrm{col}} \times (n_c+1)}$ is a fixed binary64 witness approximating $-(L_{\mathrm{col}, c} + \tau (A_c L_{c,\mathrm{col}})^T) A_c$.
+
+\begin{theorem}[Collar-Identity Coercivity and Invertibility of $L^{(0)}$]
+\label{thm:collar_coercivity}
+Let $X := A_c L_{c,\mathrm{col}}$ and $E := I_c - A_c L_{cc}$, and suppose the following certified operator bounds hold:
+\begin{enumerate}
+  \item[\textnormal{(i)}] Core and off-diagonal defects: $\norm{E}_F \le E_{cc} < 1$ and $\norm{R_{\mathrm{off}}}_F \le R_{\mathrm{off,hi}}$, where $R_{\mathrm{off}} := W_{c,\mathrm{col}}^T L_{cc} + L_{\mathrm{col},c} + \tau X^T$.
+  \item[\textnormal{(ii)}] Collar Schur coercivity: letting $P_0 := -L_{\mathrm{col},c} X$ and $G := X^T X$, the exact shifted symmetric collar matrix $D_{\mathrm{chol}} := (\alpha_{\mathrm{col}} - \mu_{\mathrm{col}}) I_{\mathrm{col}} + \frac{1}{2}(P_0 + P_0^T) - \tau G$ satisfies $D_{\mathrm{chol}} \succeq D_s := s_{\mathrm{col}} I_{\mathrm{col}} + \frac{1}{2}(P_0 + P_0^T) - \tau G \succeq 0$ for a scalar $\mu_{\mathrm{col}} > 0$ and downward-rounded shift $s_{\mathrm{col}} \le \alpha_{\mathrm{col}} - \mu_{\mathrm{col}}$, certified via Rump Shift-Cholesky factorization of the stored binary64 midpoint matrix $\widehat{D}_{\mathrm{chol}}$ with $\norm{D_s - \widehat{D}_{\mathrm{chol}}}_F + \norm{\widehat{D}_{\mathrm{chol}} - \delta I - L_{\mathrm{ch}} L_{\mathrm{ch}}^T}_F < \delta$.
+  \item[\textnormal{(iii)}] Block and tail norms: $\norm{L_{\mathrm{col},c}}_2 \le \beta_{\mathrm{col}}$, $\norm{X}_2 \le \beta_X$, $\norm{L_{\mathrm{tail},c}}_2 \le d_{1,\infty}$, $\norm{A_c L_{c,\mathrm{tail}}}_2 \le d_{2,c,\infty}$, and $\norm{W_{c,\mathrm{col}}^T L_{c,\mathrm{tail}}}_2 \le d_{2,\mathrm{col},\infty}$, together with $\norm{A_c}_2 \le \norm{A_c}_{\mathrm{hi}}$ and $\norm{W_{c,\mathrm{col}}^T}_2 \le \norm{W_{c,\mathrm{col}}^T}_{\mathrm{hi}}$.
+\end{enumerate}
+Set the exact Collar-Identity algebraic defect
+\begin{equation}
+\label{eq:delta_col_def}
+  \delta_{\mathrm{col}} := R_{\mathrm{off,hi}}\,\beta_X + \big(R_{\mathrm{off,hi}} + \beta_{\mathrm{col}} + \tau \beta_X\big)\frac{E_{cc}}{1 - E_{cc}}\,\beta_X,
+  \qquad \mu_{\mathrm{col}}^{\mathrm{eff}} := \mu_{\mathrm{col}} - \delta_{\mathrm{col}},
+\end{equation}
+and define the $3\times 3$ symmetric comparison matrix
+\begin{equation}
+\label{eq:Q3_matrix}
+  Q_3 := \begin{pmatrix}
+    \tau(1 - E_{cc}) & -\tfrac{1}{2} R_{\mathrm{off,hi}} & -\tfrac{1}{2}(d_{1,\infty} + \tau d_{2,c,\infty}) \\
+    -\tfrac{1}{2} R_{\mathrm{off,hi}} & \mu_{\mathrm{col}}^{\mathrm{eff}} & -\tfrac{1}{2} d_{2,\mathrm{col},\infty} \\
+    -\tfrac{1}{2}(d_{1,\infty} + \tau d_{2,c,\infty}) & -\tfrac{1}{2} d_{2,\mathrm{col},\infty} & \alpha_\infty
+  \end{pmatrix}.
+\end{equation}
+If $Q_3 - \lambda_{Q_3} I_3 \succ 0$ for some $\lambda_{Q_3} > 0$, then $L^{(0)} : \XG \to \mathcal{Y}_{\mathcal{G}}$ is a boundedly invertible isomorphism with
+\begin{equation}
+\label{eq:K0_bound}
+  \norm{(L^{(0)})^{-1}}_{\mathcal{Y}_{\mathcal{G}}\to\XG} = \norm{L^{-1}}_{\XG\to\XG} \le K_0 := \frac{\norm{W}_2}{\lambda_{Q_3}},
+  \qquad \norm{W}_2 \le \max\!\left(1,\; \sqrt{\frac{s_w + \sqrt{s_w^2 - 4 a_w^2}}{2}}\right),
+\end{equation}
+where $a_w = \tau \norm{A_c}_{\mathrm{hi}}$, $b_w = \norm{W_{c,\mathrm{col}}^T}_{\mathrm{hi}}$, and $s_w = a_w^2 + b_w^2 + 1$.
+\end{theorem}
+
+\begin{proof}
+Let $v = (v_c, v_{\mathrm{col}}, v_{\mathrm{tail}}) \in X_c \oplus V_{\mathrm{col}} \oplus V_{\mathrm{tail}} = \XG$, and set $x = (\norm{v_c}_{\XG}, \norm{v_{\mathrm{col}}}_V, \norm{v_{\mathrm{tail}}}_V)^T$. Expanding $\ip{W L v}{v}_{\XG}$ block by block gives
+\begin{align}
+  \ip{W L v}{v}_{\XG}
+  &= \tau \ip{A_c L_{cc} v_c}{v_c} + \ip{R_{\mathrm{off}} v_c}{v_{\mathrm{col}}}
+   + \tau \ip{A_c L_{c,\mathrm{tail}} v_{\mathrm{tail}}}{v_c} + \ip{L_{\mathrm{tail},c} v_c}{v_{\mathrm{tail}}} \nonumber \\
+  &\quad + \ip{W_{c,\mathrm{col}}^T L_{c,\mathrm{tail}} v_{\mathrm{tail}}}{v_{\mathrm{col}}}
+   + \ip{W_{c,\mathrm{col}}^T L_{c,\mathrm{col}} v_{\mathrm{col}}}{v_{\mathrm{col}}}
+   + \ip{L(v_{\mathrm{col}} + v_{\mathrm{tail}})}{v_{\mathrm{col}} + v_{\mathrm{tail}}}. \label{eq:collar_expand}
+\end{align}
+Because the phase-speed scalar $\delta c$ belongs entirely to $X_c = V_c \times \R$, the vector $w := v_{\mathrm{col}} + v_{\mathrm{tail}} \in V_{\mathrm{col}} \oplus V_{\mathrm{tail}} \subset \VG$ is purely a velocity field with $\delta c = 0$. Since $V_{\mathrm{col}}$ and $V_{\mathrm{tail}}$ are distinct spectral subspaces of the self-adjoint Stokes operator $S$, they are simultaneously $V$-orthogonal \emph{and} $L^2_\mu$-orthogonal, so $\norm{w}_{L^2_\mu}^2 = \norm{v_{\mathrm{col}}}_{L^2_\mu}^2 + \norm{v_{\mathrm{tail}}}_{L^2_\mu}^2 \le R_c^{-2} x_2^2 + R_N^{-2} x_3^2$. Lemma~\ref{lem:pipe_strain} therefore yields the exact cross-term cancellation
+\begin{align}
+  \ip{L(v_{\mathrm{col}} + v_{\mathrm{tail}})}{v_{\mathrm{col}} + v_{\mathrm{tail}}}
+  &= \norm{v_{\mathrm{col}}}_V^2 + \norm{v_{\mathrm{tail}}}_V^2 + \ReNum_P \int_\Omega w^T S(U_0) w\,d\mu \nonumber \\
+  &\ge \left(1 - \frac{\ReNum_P S_{\max}(U_0)}{R_c^2}\right) x_2^2 + \left(1 - \frac{\ReNum_P S_{\max}(U_0)}{R_N^2}\right) x_3^2
+  = \alpha_{\mathrm{col}} x_2^2 + \alpha_\infty x_3^2, \label{eq:exact_ortho_cancel}
+\end{align}
+eliminating $L_{\mathrm{col},\mathrm{tail}}$ and $L_{\mathrm{tail},\mathrm{col}}$ without ever bounding their norms.
+
+To relate the collar Schur term $W_{c,\mathrm{col}}^T L_{c,\mathrm{col}}$ to $P_0 - \tau G$, observe from hypothesis~\textnormal{(i)} that $\norm{E}_2 \le E_{cc} < 1$, so the finite square matrix $A_c L_{cc} = I_c - E$ is invertible; hence both $A_c$ and $L_{cc}$ are invertible and $A_c^{-1} = L_{cc}(I_c - E)^{-1}$. Substituting $L_{c,\mathrm{col}} = A_c^{-1} X = L_{cc} X + L_{cc}(I_c - E)^{-1} E X$ and the exact definition $W_{c,\mathrm{col}}^T L_{cc} = R_{\mathrm{off}} - (L_{\mathrm{col},c} + \tau X^T)$ yields the identity
+\begin{equation}
+\label{eq:collar_defect_id}
+  W_{c,\mathrm{col}}^T L_{c,\mathrm{col}}
+  = -(L_{\mathrm{col},c} + \tau X^T) X + \Delta_{\mathrm{col}}
+  = P_0 - \tau G + \Delta_{\mathrm{col}},
+\end{equation}
+where $\Delta_{\mathrm{col}} := R_{\mathrm{off}} X + (R_{\mathrm{off}} - L_{\mathrm{col},c} - \tau X^T)(I_c - E)^{-1} E X$ satisfies $\norm{\Delta_{\mathrm{col}}}_2 \le \delta_{\mathrm{col}}$ by \eqref{eq:delta_col_def}. Combining \eqref{eq:exact_ortho_cancel}, \eqref{eq:collar_defect_id}, and hypothesis~\textnormal{(ii)} ($D_{\mathrm{chol}} \succeq 0$) gives
+\[
+  \alpha_{\mathrm{col}} x_2^2 + \ip{W_{c,\mathrm{col}}^T L_{c,\mathrm{col}} v_{\mathrm{col}}}{v_{\mathrm{col}}}
+  = \mu_{\mathrm{col}} x_2^2 + \ip{D_{\mathrm{chol}} v_{\mathrm{col}}}{v_{\mathrm{col}}} + \ip{\Delta_{\mathrm{col}} v_{\mathrm{col}}}{v_{\mathrm{col}}}
+  \ge \mu_{\mathrm{col}}^{\mathrm{eff}} x_2^2.
+\]
+Applying Cauchy--Schwarz with hypotheses~\textnormal{(i)} and~\textnormal{(iii)} to the remaining terms of \eqref{eq:collar_expand} yields $\ip{W L v}{v}_{\XG} \ge x^T Q_3 x \ge \lambda_{Q_3} \norm{v}_{\XG}^2$ for all $v \in \XG$.
+
+For $\norm{W}_2$, every $v = (v_c, v_{\mathrm{col}}, v_{\mathrm{tail}}) \in \XG$ satisfies
+\[
+  \norm{W v}_{\XG}^2 = \norm{\tau A_c v_c}^2 + \norm{W_{c,\mathrm{col}}^T v_c + v_{\mathrm{col}}}^2 + \norm{v_{\mathrm{tail}}}^2
+  \le \begin{pmatrix} x_1 \\ x_2 \end{pmatrix}^T \begin{pmatrix} a_w^2 + b_w^2 & b_w \\ b_w & 1 \end{pmatrix} \begin{pmatrix} x_1 \\ x_2 \end{pmatrix} + x_3^2,
+\]
+whose largest eigenvalue is $\frac{1}{2}(s_w + \sqrt{s_w^2 - 4a_w^2}) \ge 1$. Applying Cauchy--Schwarz then yields $\norm{L v}_{\XG} \ge (\lambda_{Q_3}/\norm{W}_2)\norm{v}_{\XG}$. Finally, since $U_0 \in C^\infty(\overline{\Omega})^3$ and the embedding $\VG \hookrightarrow L^2_\mu(\Omega)^3$ is compact by the Rellich--Kondrachov theorem, $L - I_{\XG}$ is compact (its velocity block $S^{-1} B(U_0)$ is compact, and its phase-speed border and scalar diagonal have finite rank), so $L$ is Fredholm of index zero. Injectivity with closed range therefore makes $L$ bijective with
+\[
+  \norm{L^{-1}}_{\XG\to\XG} = \norm{(L^{(0)})^{-1}}_{\mathcal{Y}_{\mathcal{G}}\to\XG} \le \frac{\norm{W}_2}{\lambda_{Q_3}}. \qedhere
+\]
+\end{proof}
+
+\subsection{Analytic Gauss--Legendre quadrature error at \texorpdfstring{$N_q = 128$}{Nq=128}}
+Every radial inner product in the discrete Jacobian blocks $L_{cc}, L_{\mathrm{col},c}, L_{\mathrm{ext},c}, L_{c,\mathrm{col}}, L_{c,\mathrm{ext}}$ integrates an analytic function of $r = (x + 1)/2$ on $x \in [-1, 1]$ using $N_q = 128$ Gauss--Legendre nodes.
+
+\begin{lemma}[Analytic Bernstein--Ellipse Quadrature Error Bound]
+\label{lem:quad_err}
+Let
+\[
+  \mathcal{A}_c := \max_{j \in \mathrm{core}} \max\{|c_{j,+}|, |c_{j,-}|, |c_{j,z}|, |p_j|\}, \qquad
+  \mathcal{A}_{\mathrm{ext}} := \max_{j \le R_{\mathrm{ext}}} \max\{|c_{j,+}|, |c_{j,-}|, |c_{j,z}|, |p_j|\}
+\]
+denote the exact maximum Stokes eigenmode amplitudes (certified in $\ge 266$-bit Arb in the locked mode catalog to satisfy $\mathcal{A}_c \le \mathcal{A}_{\mathrm{ext}} \le 0.801$). For every $\rho_{\mathrm{gl}} > 1$, set $a_{\mathrm{el}} = (\rho_{\mathrm{gl}} + 1)^2 / (4 \rho_{\mathrm{gl}})$, $\rho_r = a_{\mathrm{el}} + \sqrt{a_{\mathrm{el}}^2 - 1}$, and $\mathrm{im}_m = (\rho_{\mathrm{gl}} - \rho_{\mathrm{gl}}^{-1})/4$. Then every entry of the five discrete Jacobian blocks has $N_q = 128$ Gauss--Legendre quadrature error bounded by
+\begin{equation}
+\label{eq:quad_err_bound}
+  \mathrm{quad\_err} \le \min_{\rho_{\mathrm{gl}} > 1}
+  \frac{64}{15(1 - \rho_{\mathrm{gl}}^{-2})\rho_{\mathrm{gl}}^{2 N_q}}
+  \cdot 16\,\ReNum_P\,(2 a_{\mathrm{el}})\,a_{\mathrm{el}}^2\,\mathcal{A}_c \mathcal{A}_{\mathrm{ext}}\,\big(R_c M_{\mathrm{vel}}(\rho_r) + M_{\mathrm{grd}}(\rho_r)\big)\,e^{\mathrm{im}_m (R_c + R_{\mathrm{ext}})},
+\end{equation}
+where $M_{\mathrm{vel}}(\rho_r) = \sum_{n=0}^{133} c_{\mathrm{vel}, n} \rho_r^n$ and $M_{\mathrm{grd}}(\rho_r) = \sum_{n=0}^{133} c_{\mathrm{grd}, n} \rho_r^n$ bound the polynomial base-field components on the Bernstein ellipse $E_{\rho_r}$. At $\rho_{\mathrm{gl}} = 2.7$, direct $\ge 266$-bit Arb evaluation yields $\mathrm{quad\_err} \le 6.85 \times 10^{-19} < 1.05 \times 10^{-17}$ across all five Reynolds numbers.
+\end{lemma}
+
+\begin{proof}
+For $x \in E_{\rho_{\mathrm{gl}}}$, the image $r = (x + 1)/2$ satisfies $|\operatorname{Im}(r)| \le \mathrm{im}_m$ and $|r| \le a_{\mathrm{el}}$, and hence lies inside $E_{\rho_r}$. By Hansen's integral representation \cite{Watson1944}, $|J_\nu(\gamma r)| \le e^{\gamma \mathrm{im}_m}$ for every integer $\nu \ge 0$. For the modified Bessel ratio $I_\nu(\kappa r)/I_{m-1}(\kappa)$ ($\nu \in \{m-1, m, m+1\}$), nonnegativity of the Maclaurin coefficients of $I_\nu$, monotonicity $I_{\nu+1}(\kappa) < I_\nu(\kappa)$, and the elementary logarithmic derivative bound $\frac{d}{dt}\ln I_\nu(t) = \frac{\nu}{t} + \frac{I_{\nu+1}(t)}{I_\nu(t)} < \frac{\nu}{t} + 1$ yield
+\begin{equation}
+\label{eq:bessel_I_ellipse}
+  \frac{|I_\nu(\kappa r)|}{I_{m-1}(\kappa)} \le \frac{I_\nu(\kappa a_{\mathrm{el}})}{I_\nu(\kappa)}
+  \le a_{\mathrm{el}}^\nu e^{\kappa(a_{\mathrm{el}} - 1)}
+  \le a_{\mathrm{el}} \exp\!\Big(R\sqrt{(\ln a_{\mathrm{el}})^2 + (a_{\mathrm{el}} - 1)^2}\Big)
+\end{equation}
+by Cauchy--Schwarz on $m\ln a_{\mathrm{el}} + \kappa(a_{\mathrm{el}} - 1)$, where $m^2 + \kappa^2 < j_{\max(0,m-1),1}^2 + \kappa^2 \le \lambda \le R^2$ because $j_{m-1,1} > m$ for all $m \ge 1$. For every $\rho_{\mathrm{gl}} \in (1, 3]$, direct calculus confirms $\sqrt{(\ln a_{\mathrm{el}})^2 + (a_{\mathrm{el}} - 1)^2} < \mathrm{im}_m$, so summing the $J_\nu$ and $I_\nu$ parts bounds every Stokes mode component by $2 \mathcal{A} a_{\mathrm{el}} e^{R\,\mathrm{im}_m}$ on $\frac{1}{2}(E_{\rho_{\mathrm{gl}}} + 1)$. Moreover, the exact Bessel recurrences $\partial_r J_\nu(\gamma r) = \frac{\gamma}{2}(J_{\nu-1} - J_{\nu+1})$, $\frac{\nu}{r} J_\nu(\gamma r) = \frac{\gamma}{2}(J_{\nu-1} + J_{\nu+1})$, and their $I_\nu$ counterparts show that $\partial_r \Phi_c$ and $\frac{1}{r}\partial_\theta \Phi_c$ are entire functions bounded by $\mathcal{A}_c (R_c + (\kappa + m + 1)a_{\mathrm{el}}^{-1}) a_{\mathrm{el}} e^{R_c\,\mathrm{im}_m} \le 2\sqrt{2}\,\mathcal{A}_c R_c a_{\mathrm{el}} e^{R_c\,\mathrm{im}_m}$, while the outer constant $16(2a_{\mathrm{el}}) = 32 a_{\mathrm{el}}$ strictly absorbs all helical inner-product weights, the radial measure factor $2r$ ($|2r| \le 2a_{\mathrm{el}}$), and the $J+I$ factors of $2$. Applying Trefethen's Gauss--Legendre Bernstein-ellipse theorem \cite[Theorem~19.3]{Trefethen2019} for the $N_q = n + 1 = 128$-node rule (exact for polynomials through degree $2N_q - 1 = 2n + 1 = 255$; for every even $k \ge 2N_q$, $|E_{N_q}(T_k)| \le 2 + 2/(k^2 - 1) \le 32/15$ and $|a_k| \le 2M\rho_{\mathrm{gl}}^{-k}$, giving $|I(f) - I_{N_q}(f)| \le \frac{64 M}{15(\rho_{\mathrm{gl}}^2 - 1)\rho_{\mathrm{gl}}^{2n}} = \frac{64 M}{15(1 - \rho_{\mathrm{gl}}^{-2})\rho_{\mathrm{gl}}^{2N_q}}$) yields \eqref{eq:quad_err_bound}. Because every Bessel--Stokes eigenmode is normalized via exact closed-form analytical Lommel integrals in $\ge 266$-bit FLINT/Arb (Section~\ref{sec:stokes_collar}), eigenmode normalization introduces zero quadrature error.
+\end{proof}
+
+% ============================================================================
+\section{Discretization-Free Continuous Cylindrical Stokes Far Tail and All-to-\texorpdfstring{$\infty$}{Infinity} Residual}
+\label{sec:far_tail}
+% ============================================================================
+
+To control the infinite far tail $V_{\mathrm{far}}$ ($\lambda > R_{\mathrm{ext}}^2 = 128^2$) without ever computing Stokes eigenmodes beyond $R_{\mathrm{ext}}$, we establish a continuous complementary-energy Stokes upper bound directly in cylindrical coordinates $(r, \theta, z)$ with exact $r = 0$ pole regularity.
+
+\begin{theorem}[Cylindrical Stokes Complementary-Energy Upper Bound]
+\label{thm:cyl_comp_energy}
+Fix a canonical harmonic $(m, k) \in 3\Z_{\ge 0} \times \Z_{\ge 0}$ and a forcing $g \in L^2_\mu(D_1)^3$ of harmonic $(m, k)$. Let $\lambda_{\mathrm{lb}}(m, k) := (\alpha k)^2 + j_{\max(0, m-1), 1}^2 > 0$ be a rigorous lower bound on the smallest Stokes eigenvalue in the $(m, k)$ sector (using $j_{0,1} > 2.4048255$ for $m \le 1$ and the classical Bessel zero lower bound $j_{\nu, 1} > \nu$ \cite{Watson1944} for $\nu = m - 1 \ge 2$). Then for \emph{any} smooth trial velocity $w \in V_{m, k}$ ($\divop w = 0$, $w|_{r=1} = 0$, pole-regular at $r = 0$) and \emph{any} smooth trial pressure $q$ of harmonic $(m, k)$,
+\begin{equation}
+\label{eq:cyl_comp_energy}
+  \norm{S_{m, k}^{-1} \PP_{m, k} g}_{V_{m, k}}^2
+  \le 2\operatorname{Re}\ip{g}{w}_{L^2_\mu} - \norm{w}_{V_{m,k}}^2
+    + \frac{1}{\lambda_{\mathrm{lb}}(m, k)}\norm{g - (-\Delta w + \nabla q)}_{L^2_\mu}^2.
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+Let $v = S_{m,k}^{-1}\PP_{m,k} g \in V_{m,k}$ be the exact Stokes solution satisfying $-\Delta v + \nabla p = g$ weakly in $V_{m,k}$, so $\norm{v}_{V_{m,k}}^2 = \ip{g}{v}_{L^2_\mu}$. Let $e := v - w \in V_{m,k}$ and $r_{\mathrm{tr}} := g - (-\Delta w + \nabla q)$. Because $e \in V_{m,k}$ is divergence-free and vanishes at $r = 1$, integration by parts gives $\ip{\nabla q}{e}_{L^2_\mu} = 0$ and $\ip{-\Delta w}{e}_{L^2_\mu} = \ip{w}{e}_{V_{m,k}}$. Hence
+\begin{align*}
+  \norm{e}_{V_{m,k}}^2
+  &= \ip{v - w}{e}_{V_{m,k}} = \ip{g - (-\Delta w + \nabla q)}{e}_{L^2_\mu} = \ip{r_{\mathrm{tr}}}{e}_{L^2_\mu} \\
+  &\le \norm{r_{\mathrm{tr}}}_{L^2_\mu}\norm{e}_{L^2_\mu}
+   \le \frac{1}{\sqrt{\lambda_{\mathrm{lb}}(m,k)}}\norm{r_{\mathrm{tr}}}_{L^2_\mu}\norm{e}_{V_{m,k}},
+\end{align*}
+where the final inequality follows from the componentwise cylindrical Dirichlet Poincar\'e inequality on harmonic $(m, k)$: the smallest radial Dirichlet eigenvalue of $-\mathcal{L}_\nu$ on $(0, 1)$ is $\kappa^2 + j_{\nu,1}^2$, and $\min\{j_{|m-1|,1}, j_{m,1}, j_{m+1,1}\} = j_{\max(0, m-1), 1}$. Dividing by $\norm{e}_{V_{m,k}}$ gives $\norm{e}_{V_{m,k}}^2 \le \lambda_{\mathrm{lb}}(m,k)^{-1}\norm{r_{\mathrm{tr}}}_{L^2_\mu}^2$. Expanding $\norm{e}_{V_{m,k}}^2 = \norm{v}_{V_{m,k}}^2 - 2\operatorname{Re}\ip{v}{w}_{V_{m,k}} + \norm{w}_{V_{m,k}}^2 = \norm{v}_{V_{m,k}}^2 - 2\operatorname{Re}\ip{g}{w}_{L^2_\mu} + \norm{w}_{V_{m,k}}^2$ yields \eqref{eq:cyl_comp_energy} identically.
+\end{proof}
+
+Theorem~\ref{thm:cyl_comp_energy} is deployed in two complementary ways:
+\begin{enumerate}
+  \item \emph{Complete CPU all-to-$\infty$ PDE residual certification ($\norm{F(\bar{u}, \bar{c})}_{V^*}$ feeding $Y_0$).} Because $\bar{u}$ has exact pole-regular components $r^\nu A(r^2)$ of radial degree $\le 171$ in $r$, the squared nonlinear residual $|r_{m,k}|^2$ of the moving-frame residual $r_{m,k} = (-\Delta \bar{u} + \ReNum_P ((u_{\mathrm{lam}} - \bar{c}\hat{e}_z + \bar{u})\cdot\nabla)\bar{u} + \ReNum_P (\bar{u}\cdot\nabla)u_{\mathrm{lam}})_{m,k}$ (matching~\eqref{eq:pipe_F_def}) is an exact polynomial in $r^2$ of degree $\le 341 \le 351 = 2 N_{q,\mathrm{res}} - 1$ and is integrated with zero quadrature error by $N_{q,\mathrm{res}} = 176$ Gauss--Legendre nodes in $x = 2r^2 - 1$. In \texttt{src/verify\_arb\_cpu\_pipe.py}, the \emph{entire} all-orbit residual $\norm{F(\bar{u}, \bar{c})}_{V^*}$ across all $2{,}703$ reachable output orbits $(m, k) \le (2 m_{\max}, 2 k_{\max})$ is computed directly on CPU from the raw binary64 polynomial files \texttt{data/n3\_Re*\_exact\_poly.npz} via a zero-aliasing 2D grid ($128 \times 128$ on the fundamental $\mathcal{G}$ sector $[0, 2\pi/3) \times [0, L_z)$, equivalent to $384 \times 128$ on $[0, 2\pi) \times [0, L_z)$) with an outward-rounded CPU mid-rad 2D FFT (using $\ge 266$-bit Arb-certified twiddles), applying $\ge 266$-bit Arb complementary-energy witnesses ($N_{\mathrm{tr}} = \max(20, \min(92, \lfloor (184 - m)/2 \rfloor))$) on every active orbit whose Poincar\'e bound exceeds $10^{-11}$ and the exact Poincar\'e bound on every remaining orbit. This CPU-computed $\norm{F(\bar{u}, \bar{c})}_{V^*}$ feeds $Y_0$ directly in Theorem~\ref{thm:main}; GPU residual values are retained only for cross-check comparison.
+  \item \emph{Continuous far-tail operator bounds ($d_{1,\mathrm{far}}$, $d_{2,\mathrm{far}}$, $d_{2,c,\mathrm{far}}$, $d_{2,\mathrm{col},\mathrm{far}}$).} For any core mode $\Phi_c$ (or low-rank SVD combination $S_K \Phi_c$ at $K_{\mathrm{SVD}} = 512$), let $g = B(U_0)\Phi_c$ (or $B(U_0)^*\Phi_c$, where $B(U_0)$ already carries the factor $\ReNum_P$ from \eqref{eq:pipe_DF_def}). On every reachable harmonic $(m, k)$, we first project the nodal forcing onto its exact parity-Chebyshev polynomial $\Pi_{<2M_g} g$ of degree $\le 2M_g - 1 = 247$ ($M_g = 124$) via the half-grid parity DCT matrices $T_{\mathrm{inv}}^{\mathrm{ev}}, T_{\mathrm{inv}}^{\mathrm{od}}$. On each of the $1{,}666$ inner reachable harmonics (Region B), we apply the precomputed real-symmetric $3M_g \times 3M_g$ ($372 \times 372$) complementary-energy matrix $Q_{\mathrm{up}}(m, k)$ certified in $\ge 266$-bit Arb by freezing optimal weighted-Jacobi trial maps $(B_w, B_q)$ (adaptive $N_{\mathrm{tr}}(m) = \max(48, \min(80, \lfloor (168 - m)/2 \rfloor))$) for the $3M_g$ parity-Chebyshev forcing functions $T_{2j+p}(r)$ ($0 \le j < M_g$). On each of the $1{,}022$ outer reachable harmonics (Region A), we apply the exact Poincar\'e bound $w = 0, q = 0$ to $\Pi_{<2M_g} g$ by contracting its parity-Chebyshev coefficient vector against the exact rational $M_g \times M_g$ ($124 \times 124$) weighted Chebyshev Gram matrices
+  \[
+    G^{\mathrm{ev}}_{ij} = \int_0^1 2r\, T_{2i}(r) T_{2j}(r)\,dr, \qquad
+    G^{\mathrm{od}}_{ij} = \int_0^1 2r\, T_{2i+1}(r) T_{2j+1}(r)\,dr,
+  \]
+  whose exact closed-form entries $\frac{1}{2}(\mu_{|a-b|} + \mu_{a+b})$ (with $\mu_{2q} = (1 - q^2)^{-1}$ for even $q$ and $\mu_{2q} = 0$ for odd $q$) are evaluated in $\ge 266$-bit Arb and outward-rounded to binary64 intervals, giving literal zero quadrature error on all retained radial degrees $\le 247$. Subtracting the downward-rounded captured energy $\mathrm{cap}_{\mathrm{sq}}(c; m, k) \le \sum_{r \in \text{modes}(m,k),\, \lambda_r \le R_{\mathrm{ext}}^2} \langle g, \Phi_r\rangle^2$ from the upward-rounded total Stokes energy (augmented in both Region B and Region A by the radial Bessel-Chebyshev truncation and aliasing envelope $\delta_{\mathrm{Bessel},V}$ of Lemma~\ref{lem:bessel_cheb} for all degrees $\ge 248$) yields a rigorous upper bound on $\norm{\Pi_{\mathrm{far}} S^{-1} g}_V^2$ over all $\lambda > 128^2$ simultaneously.
+\end{enumerate}
+
+\begin{lemma}[Radial Bessel--Chebyshev Truncation and Aliasing Bound $\delta_{\mathrm{Bessel},V}$]
+\label{lem:bessel_cheb}
+When the forcing $g = B(U_0)\Phi_c$ (or $B(U_0)^*\Phi_c$) of a core mode ($\lambda_c \le R_c^2 = 78^2$) is projected onto radial parity-Chebyshev degree $< 2 M_g = 248$ via $N_{cc} = 128$ half-Chebyshev nodes ($M = 255$), the combined Chebyshev truncation and discrete nodal aliasing defect satisfies
+\begin{equation}
+\label{eq:delta_bessel_V}
+  \norm{S^{-1}(g - \Pi_{< 2 M_g} g)}_V \le \delta_{\mathrm{Bessel},V},
+\end{equation}
+where direct $\ge 266$-bit Arb evaluation at $\rho = 1.9$ yields $\delta_{\mathrm{Bessel},V} \le 2.47 \times 10^{-11} < 1.24 \times 10^{-9}$ across all five Reynolds numbers.
+\end{lemma}
+
+\begin{proof}
+On the Bernstein ellipse $E_\rho$ ($\rho = 1.9$, semi-axes $a = \frac{1}{2}(\rho + \rho^{-1}) > 1$ and $\mathrm{im} = \frac{1}{2}(\rho - \rho^{-1})$), direct calculus confirms $\sqrt{(\ln a)^2 + (a - 1)^2} < \mathrm{im}$, so both $|J_\nu(\gamma r)|$ and $|I_\nu(\kappa r)/I_{m-1}(\kappa)|$ are bounded by $a e^{R_c\,\mathrm{im}}$ by \eqref{eq:bessel_I_ellipse}. Let $\mathcal{B}_c := \max_{j \in \mathrm{core}} M_{\mathrm{orb}}(j)\, A_j$ denote the maximum orbit-summed core mode amplitude (certified directly from the locked mode catalog in $\ge 266$-bit Arb to satisfy $\mathcal{B}_c \le 0.96944 < 0.970$). Summing over the $M_{\mathrm{orb}} \in \{1, 2, 4\}$ Fourier harmonics of a real core mode $\Phi_c$ gives $|\Phi_{c,\alpha}| \le (1 + a)\mathcal{B}_c e^{R_c\,\mathrm{im}} \le 2 a \mathcal{B}_c e^{R_c\,\mathrm{im}}$ for every helical component $\alpha \in \{+, -, z\}$. Using the exact Bessel ladder identities $(\partial_r \pm \frac{\nu}{r})J_\nu(\gamma r) = \pm \gamma J_{\nu\mp 1}(\gamma r)$, $(\partial_r \pm \frac{\nu}{r})I_\nu(\kappa r) = \kappa I_{\nu\mp 1}(\kappa r)$, and (for $k = 0$ roll modes) $|(\partial_r + \frac{m-1}{r}) r^{m-1}| = 2(m-1)|r|^{m-2} \le 2 R_c e^{R_c\,\mathrm{im}}$, every helical directional derivative of $\Phi_c$ satisfies $|\nabla_\beta \Phi_{c,\alpha}| \le 3 a R_c \mathcal{B}_c e^{R_c\,\mathrm{im}}$ across all six mode families (since $\sqrt{1 + a^4} < 2a < 3a$ at $\rho = 1.9$). Because $M_{\mathrm{vel}}(\rho)$ sums the $\ell^1$ envelopes of all three helical components of $U_0$ and $M_{\mathrm{grd}}(\rho)$ sums the $\ell^1$ envelopes of all nine helical components of $\nabla U_0$ on $E_\rho$, each helical component of $g = B(U_0)\Phi_c$ (and likewise $B(U_0)^*\Phi_c$) obeys
+\[
+  |g_\alpha(r,\theta,z)|
+  \le \ReNum_P \big(3 a \mathcal{B}_c R_c M_{\mathrm{vel}}(\rho) + 2 a \mathcal{B}_c M_{\mathrm{grd}}(\rho)\big) e^{R_c\,\mathrm{im}}
+  \le 3 \ReNum_P a \mathcal{B}_c \big(R_c M_{\mathrm{vel}}(\rho) + M_{\mathrm{grd}}(\rho)\big) e^{R_c\,\mathrm{im}}.
+\]
+Since $3 \mathcal{B}_c \le 2.910 < 6 \cdot 0.801 = 4.806$ (using the certified upper bound $\mathcal{A}_c \le 0.801$; independent Arb Lommel evaluation gives $\mathcal{A}_c \le \mathcal{A}_{\mathrm{ext}} \le 0.800988$), this yields the conservative sup-norm bound $M_g(\rho) = 6 \ReNum_P a \cdot 0.801 (R_c M_{\mathrm{vel}}(\rho) + M_{\mathrm{grd}}(\rho)) e^{R_c\,\mathrm{im}}$ on each component of $g$ over $E_\rho$. By Trefethen's Chebyshev truncation and interpolation theorem \cite[Theorem~8.2]{Trefethen2019} on the $M + 1 = 256$ Chebyshev--Lobatto grid ($N_{cc} = 128$ half-grid nodes, $M = 255$), the omitted degree-$\ge 2 M_g = 248$ tail plus discrete nodal aliasing (from degrees $k \ge M + 1 = 256$, bounded by $\rho^{-8} < \rho^{-7}$ relative to the tail) satisfies $\norm{g - \Pi_{< 2 M_g} g}_{L^\infty} \le 2 M_g(\rho)(1 + \rho^{-7}) / ((\rho - 1)\rho^{2 M_g - 1})$. Converting from componentwise $L^\infty$ to the $V^*$-norm via the disk Poincar\'e inequality \eqref{eq:disk_poincare} (conservative factor $2\sqrt{3}/j_{0,1} > \sqrt{2}/j_{0,1}$) yields $\delta_{\mathrm{Bessel},V}^{\mathrm{exact}} \le 2.47 \times 10^{-11}$, strictly below the value $1.2332 \times 10^{-9}$ used in the GPU certificate.
+\end{proof}
+
+\begin{lemma}[Conservative Far-Tail Zero-Energy Mask Allowance $D_{\mathrm{mask}}$]
+\label{lem:far_mask}
+In the archived GPU runs, the host applied the radial Chebyshev truncation envelope $\delta_{\mathrm{Bessel},V}$ only on $(c; m, k)$ entries whose projected nodal energy returned by the far-tail kernel was strictly positive (relying on nodal positivity as a proxy for structural reachability; while all $2{,}064{,}384$ exported direct/adjoint samples across $64$ core columns per run agree with structural reachability, nodal vanishing alone cannot algebraically rule out a nonzero degree-$\ge 248$ forcing component). Charging the full Lemma~\ref{lem:bessel_cheb} truncation defect unconditionally to every potentially masked core column on the far Stokes space $V_{\mathrm{far}} \subset V_{\mathrm{tail}}$ ($\lambda > R_N^2 = 96^2$, where the $L^2_\mu \to V$ Stokes inverse factor is at most $1/96$ instead of $1/j_{0,1}$, with $j_{0,1} < 3$ since $J_0(3) < 0$) yields the conservative operator allowance
+\begin{equation}
+\label{eq:far_mask_charge}
+  D_{\mathrm{mask}} := \sqrt{n_c}\,\delta_{\mathrm{Bessel},V}^{\mathrm{exact}}\,\frac{3}{96} \le 1.109 \times 10^{-10}.
+\end{equation}
+Adding $D_{\mathrm{mask}}$ unconditionally to the archived GPU intermediate $d_{1,\mathrm{far}}$ (and to $d_{2,\mathrm{far}}$) bounds the direct path $d_{1,\infty}$, and---because the low-rank SVD term $\norm{S_K L_{c,\mathrm{far}}}_F$ already applies its row-wise truncation envelope unconditionally---adding $\mathrm{rem}_{\mathrm{hi}}\,D_{\mathrm{mask}}$ to the archived GPU intermediates $d_{2,c,\mathrm{far}}$ and $d_{2,\mathrm{col},\mathrm{far}}$ rigorously covers the adjoint/SVD paths $d_{2,c,\infty}$ and $d_{2,\mathrm{col},\infty}$:
+\begin{align}
+  d_{1,\infty} &\le \sqrt{d_{1,\mathrm{ext}}^2 + (d_{1,\mathrm{far}} + D_{\mathrm{mask}})^2 + c_{\mathrm{far,ub}}^2}, \label{eq:d1_inf_mask} \\
+  d_{2,c,\infty} &\le \sqrt{d_{2,c,\mathrm{ext}}^2 + (d_{2,c,\mathrm{far}} + \mathrm{rem}_{A_c}\,D_{\mathrm{mask}})^2}, \label{eq:d2c_inf_mask} \\
+  d_{2,\mathrm{col},\infty} &\le \sqrt{d_{2,\mathrm{col},\mathrm{ext}}^2 + (d_{2,\mathrm{col},\mathrm{far}} + \mathrm{rem}_{W_{c,\mathrm{col}}}\,D_{\mathrm{mask}})^2}. \label{eq:d2_inf_mask}
+\end{align}
+\end{lemma}
+
+\begin{proof}
+For any core column $c \in \{1, \dots, n_c\}$, let $g_c = B(U_0)\Phi_c$ (or $B(U_0)^*\Phi_c$) and let $\mathcal{Z}_c$ denote the set of harmonics $(m, k)$ on which the projected degree-$< 248$ energy vanished identically. Because the Stokes eigenmodes are orthogonal across harmonics and every mode in $V_{\mathrm{far}}$ satisfies $\lambda_r > R_N^2 = 96^2$ by Proposition~\ref{prop:catalog_complete}, the projection onto the masked far modes satisfies $\norm{\Pi_{\mathrm{far},\mathcal{Z}_c} S^{-1} g_c}_V \le R_N^{-1}\norm{\Pi_{\mathcal{Z}_c}(g_c - \Pi_{<2M_g} g_c)}_{L^2_\mu} \le R_N^{-1}\norm{g_c - \Pi_{<2M_g} g_c}_{L^2_\mu}$. Comparing with the factor $1/j_{0,1}$ in Lemma~\ref{lem:bessel_cheb} and using $j_{0,1} < 3$ (certified in Arb by $J_0(3) < 0$), each column contributes at most $(3/96)\,\delta_{\mathrm{Bessel},V}^{\mathrm{exact}}$ in $V$-norm. Summing the squares over all $n_c = 20{,}661$ columns bounds the Frobenius (hence spectral) norm of the masked operator perturbation by $D_{\mathrm{mask}} = \sqrt{n_c}\,\delta_{\mathrm{Bessel},V}^{\mathrm{exact}}\,(3/96) \le 1.109 \times 10^{-10}$. On the adjoint/SVD path $M = U_K S_K + R_K$, the low-rank term $\norm{S_K L_{c,\mathrm{far}}}_F$ applies its row-wise Chebyshev truncation envelope unconditionally, so only the remainder term $\mathrm{rem}_{\mathrm{hi}}\,d_{2,\mathrm{far}}$ receives the mask charge $\mathrm{rem}_{\mathrm{hi}}\,D_{\mathrm{mask}}$. Note explicitly that the raw unrounded GPU intermediates $d_{1,\mathrm{far}}$, $d_{2,\mathrm{far}}$, $d_{2,c,\mathrm{far}}$, $d_{2,\mathrm{col},\mathrm{far}}$, $d_{2,c,\infty}$, and $d_{2,\mathrm{col},\infty}$ stored in \texttt{pipe\_cert\_Re*.json} pre-date this allowance; \texttt{src/verify\_arb\_cpu\_pipe.py} computes $\delta_{\mathrm{Bessel},V}^{\mathrm{exact}}$ and $D_{\mathrm{mask}} \le 1.109 \times 10^{-10}$ directly in $\ge 266$-bit CPU Arb, enforces \eqref{eq:d1_inf_mask}--\eqref{eq:d2_inf_mask} before forming $Q_3$, and certifies a tight Sylvester eigenvalue floor $\lambda_{\min}(Q_3)$ (third principal minor $d_3 \ge 3.14 \times 10^{-12} > 0$ across all six runs). Directly inside \texttt{src/verify\_arb\_cpu\_pipe.py}, evaluating the post-mask radii polynomial at each archived pre-mask upper uniqueness radius $r_+^{\mathrm{arch}}$ (from the pre-mask release; e.g., $5.19162871986778 \times 10^{-7}$ at $\ReNum_P = 2048$ on \texttt{sm\_80}) yields $p(r_+^{\mathrm{arch}}) \le -1.016 \times 10^{-14} < 0$ on all six locked runs ($\le -8.07 \times 10^{-15} < 0$ under Linux \texttt{x86\_64} OpenBLAS)---both in internal $266$-bit Arb and from the exported outward-rounded binary64 triple $(Y_0, Z_1, Z_2)$ alone---and every final theorem inequality ($Q_3 \succ 0$, $K_0, Y_0, Z_1, Z_2, \Delta, r^*, r_+ > r_+^{\mathrm{arch}}, p(r_+) < 0$, $Z_1 + Z_2 r^* < 1$) and every printed bound in Tables~\ref{tab:branch_summary}--\ref{tab:shell_coercivity} is strictly preserved.
+\end{proof}
+
+\begin{lemma}[Discretization-Free Wave-Speed Far-Tail Bound $c_{\mathrm{far,ub}}$]
+\label{lem:c_far_ub}
+Because $u_0 \in \VG \cap C^\infty(\overline{\Omega})^3$ is an exact pole-regular polynomial satisfying $\divop(\partial_z u_0) = 0$ and $(\partial_z u_0)|_{r=1} = 0$, and Proposition~\ref{prop:catalog_complete} proves that every Stokes eigenmode in $V_{\mathrm{far}} \subset V_{\mathrm{tail}}$ satisfies $\lambda_r > R_N^2 = 96^2$ (requiring no completeness assumption on $96 < R \le 128$), the far-tail projection of the wave-speed column $L_{\mathrm{far},\R} := \Pi_{\mathrm{far}} S^{-1}\big(-\frac{\ReNum_P}{\gamma_c}\PP(\partial_z u_0)\big)$ satisfies
+\begin{equation}
+\label{eq:c_far_ub}
+  \norm{L_{\mathrm{far},\R}}_2
+  = \frac{\ReNum_P}{\gamma_c}\norm{\Pi_{\mathrm{far}} S^{-1}\partial_z u_0}_V
+  \le c_{\mathrm{far,ub}}
+  := \frac{\ReNum_P}{\gamma_c R_N^3}\norm{\Delta \partial_z u_0}_{L^2_\mu}.
+\end{equation}
+Consequently, by orthogonality of $X_c = V_c \oplus \R$ (combining with the conservative far-tail mask allowance $D_{\mathrm{mask}}$ of Lemma~\ref{lem:far_mask} and conservatively using the GPU-intermediate bound $d_{1,\mathrm{far}} \ge d_{1,\mathrm{far},u}$, which already includes the GPU complementary-energy wave-speed tail),
+\begin{equation}
+\label{eq:d1_inf_quad}
+  d_{1,\mathrm{far}}^{\mathrm{tot}} \le \sqrt{(d_{1,\mathrm{far}} + D_{\mathrm{mask}})^2 + c_{\mathrm{far,ub}}^2}, \qquad
+  d_{1,\infty} \le \sqrt{d_{1,\mathrm{ext}}^2 + (d_{1,\mathrm{far}} + D_{\mathrm{mask}})^2 + c_{\mathrm{far,ub}}^2}.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+By Proposition~\ref{prop:catalog_complete}, every $V$-normalized Stokes eigenmode $\Phi_r \in V_{\mathrm{far}} \subset V_{\mathrm{tail}}$ satisfies $\lambda_r > R_N^2 = 96^2$ ($-\Delta \Phi_r + \nabla p_r = \lambda_r \Phi_r$, $\Phi_r|_{r=1} = 0$). Integration by parts with $\divop(\partial_z u_0) = 0$ and $(\partial_z u_0)|_{r=1} = 0$ gives $\lambda_r \ip{\partial_z u_0}{\Phi_r}_{L^2_\mu} = \ip{\partial_z u_0}{-\Delta \Phi_r + \nabla p_r}_{L^2_\mu} = \ip{-\Delta \partial_z u_0}{\Phi_r}_{L^2_\mu}$. Since $\{\lambda_r^{1/2}\Phi_r\}_{\Phi_r \in V_{\mathrm{far}}}$ is $L^2_\mu$-orthonormal, Parseval's inequality gives
+\[
+  \norm{\Pi_{\mathrm{far}} S^{-1}\partial_z u_0}_V^2
+  = \sum_{\Phi_r \in V_{\mathrm{far}}} \frac{1}{\lambda_r^3}\big|\ip{-\Delta \partial_z u_0}{\lambda_r^{1/2}\Phi_r}_{L^2_\mu}\big|^2
+  \le \frac{1}{R_N^6}\norm{\Delta \partial_z u_0}_{L^2_\mu}^2.
+\]
+Taking square roots and multiplying by $\ReNum_P / \gamma_c$ gives \eqref{eq:c_far_ub}. Because $\Delta \partial_z u_0$ is an exact polynomial of radial degree $\le 133$, $\norm{\Delta \partial_z u_0}_{L^2_\mu}$ is evaluated with zero quadrature error directly on CPU in $\ge 266$-bit Arb, yielding $c_{\mathrm{far,ub}} \in [5.584 \times 10^{-2},\, 6.417 \times 10^{-2}]$ across all five Reynolds numbers.
+\end{proof}
+
+Finally, to sharpen the far-tail couplings $\norm{A_c L_{c,\mathrm{far}}}_2$ and $\norm{W_{c,\mathrm{col}}^T L_{c,\mathrm{far}}}_2$ without summing $20{,}661$ individual norms, we compute an untrusted binary64 top-$K_{\mathrm{SVD}}$ ($K_{\mathrm{SVD}} = 512$) decomposition $M = U_K S_K + R_K$, certify $\norm{U_K}_2 \le u_{\mathrm{hi}}$ and $\norm{R_K}_2 \le \mathrm{rem}_{\mathrm{hi}}$ via Ozaki-II and Rump Shift-Cholesky, compute $\norm{S_K L_{c,\mathrm{far}}}_F$ directly by outward-rounded 2D mid-rad FFT and Theorem~\ref{thm:cyl_comp_energy} minus the Ozaki-II captured energy $\norm{S_K L_{c,\le R_{\mathrm{ext}}}}_F^2$, and combine via
+\[
+  \norm{M L_{c,\mathrm{far}}}_2 \le u_{\mathrm{hi}}\norm{S_K L_{c,\mathrm{far}}}_F + \mathrm{rem}_{\mathrm{hi}}\,d_{2,\mathrm{far}}.
+\]
+
+% ============================================================================
+\section{Trust Boundary, Directed-Rounding GPU Engine, and CPU Verification}
+\label{sec:gpu_arb}
+% ============================================================================
+
+\subsection{Explicit computational trust boundary}
+In accordance with transparent standards for computer-assisted proofs, we separate clearly what is computed and verified directly on CPU in the public MIT-licensed $\ge 266$-bit FLINT/Arb suite from what rests on the closed-source GPU certificate generator (\texttt{TensorCAP}):
+\begin{itemize}
+  \item \emph{Verified directly on CPU (public MIT-licensed verifier; shared polynomial/Stokes basis library \texttt{src/pipe\_poly\_basis.py}):} exact $C_4^2$ and independently certified first positive zero $j_{0,1}$; exact $\VG$ membership across \emph{all} $596$ canonical orbits of $\bar{u}$ and \emph{all} $579$ canonical orbits of $u_0$ directly from the raw binary64 polynomial arrays ($r = 1$ no-slip, $\divop u = 0$ checked at $3$ interior radii to threshold $10^{-50}$, and full $\mathcal{G}$ reality, with strictly unique canonical $(m, k)$ keys enforced before construction and $r = 0$ pole regularity proved algebraically by the representation \eqref{eq:pole_structure}); rigorous $\ge 266$-bit Arb Stokes catalog completeness for $\lambda \le 96^2$ across all $1{,}040$ active sectors ($459{,}817$ cells, $0$ undecided, exact count $38{,}832$ real modes, $0$ mismatches, $0$ duplicate modes, with per-bracket sign-change IVT inside the intersection of submitted $[\gamma_{\mathrm{lo}}, \gamma_{\mathrm{hi}}]$ and the inward pullback of $[\lambda_{\mathrm{lo}}, \lambda_{\mathrm{hi}}]$; Proposition~\ref{prop:catalog_complete}) together with the full-catalog pass up to $R_{\mathrm{ext}} = 128$ across all $1{,}821$ active sectors ($948{,}578$ cells, $0$ undecided, $92{,}946$ real modes, $0$ mismatches, $0$ duplicate modes); the \emph{complete} all-orbit PDE residual $\norm{F(\bar{u}, \bar{c})}_{V^*}$ across all $2{,}703$ reachable output orbits per point (outward-rounded CPU 2D FFT + Arb complementary-energy witnesses and Poincar\'e bounds), feeding $Y_0$ directly; exact zero-quadrature-error $\norm{\bar{u}}_V$, $\norm{\bar{u}_{k\ge 1}}_V$, $\norm{\bar{u}_{m\ge 3}}_V$, $\norm{\bar{u}_{(0,1)}}_V$ (rigorously excluding \texttt{N3}), $\norm{\bar{u} - u_0}_V$, bulk velocity $U_{\mathrm{bulk}}$, $\ReNum_m$, $c^*/U_{\mathrm{bulk}}$, exact augmented $\varepsilon_{\Delta L}$, exact Collar-Identity defect $\delta_{\mathrm{col}}$, exact wave-speed far-tail bound $c_{\mathrm{far,ub}}$ (Lemma~\ref{lem:c_far_ub}), and conservative far-tail zero-energy mask allowance $D_{\mathrm{mask}} \le 1.109 \times 10^{-10}$ (Lemma~\ref{lem:far_mask}, folded unconditionally into $d_{1,\infty}$, $d_{2,c,\infty}$, and $d_{2,\mathrm{col},\infty}$); Bernstein-ellipse constants $\mathrm{quad\_err}$ and $\delta_{\mathrm{Bessel},V}$ together with independent closed-Lommel CPU Arb amplitude computation across all $47{,}139$ canonical catalog modes (with every shell decision bound directly to the independently computed eigenvalue $\lambda = \gamma^2 + (k\alpha)^2$) verifying $\mathcal{A}_{\mathrm{ext}} \le 0.800988 < 0.801$ and core $\mathcal{B}_c \le 0.969434 < 0.970$ directly from the modes; exact Bessel--Stokes IVT root re-verification with exact analytical Lommel normalization ($1{,}791$ distinct sampled canonical roots across $3{,}462$ IVT evaluations); both \texttt{sm\_80} and \texttt{sm\_90} kernel soundness, verified deep-subnormal ($< 10^{-315}$), whole-box interval Conv3D, full-interval trig extremum ($\ge 16$ genuine interior extrema per architecture), complete Jacobian row-partition, and mutant batteries ($52/52$ envelope-sign and $48/48$ RO fixtures = $40$ point + $8$ interval fixtures per architecture); expanded SHA-256-seeded sampled spot-checks of the GPU blocks ($720$ Jacobian evaluations = $24/\text{block} \times 5\text{ blocks} \times 6\text{ runs}$, comprising $16$ nonzero + $8$ small/zero entries with $|x| \le 10^{-12}$ selected inside the coordinate bounding box $|\Delta m| \le m_{\max}, |\Delta k| \le k_{\max}$ per block, spanning $715$ distinct block/physical-coordinate triples and $144$ distinct sampled core $L_{cc}$ row IDs out of $20{,}661$ core rows across the $6$ runs with $617$ covering $m \ge 3, k \ge 1$; $1{,}440$ selected entries across all $48$ exported \texttt{Ecc} columns \texttt{L\_cc\_cols\_16} and \texttt{L\_cc\_rand\_cols\_32} verified directly against the $266$-bit Arb Jacobian across $2$ uniform-random + $2$ nonzero + pin row $n_c$ per column; $288$ exported $A_c$ row $2$-norms verified $\le \norm{A_c}_2$ in Arb; $192$ far-tail upper pairs covering $96$ Region B $Q_{\mathrm{up}}$ + $96$ Region A exact weighted Chebyshev Gram, sampling $3$ per-column maxima in input column order plus small, median, uniform-random, and $4$ bounding-box zero entries per run/region with $0$ violations---exhaustive inspection of all $2{,}064{,}384$ exported far-tail entries confirms that all $908{,}088$ positive entries lie on the signed Fourier support and all $1{,}156{,}296$ zero entries are structural zeros outside support, so $0$ reachable masked-zero entries occur in the genuine exports and $0$ mask invocations are needed; $2{,}304$ full-width $(I_c - A_c L_{cc,\mathrm{mid}})$ and $|A_c|\cdot J_{\mathrm{rad}} \le E_{cc}$ checks = $1{,}536$ structured + $768$ random run/coordinate evaluations across $256$ structured and $128$ pairwise-disjoint random coordinates repeated across the $6$ runs with cross-block row/column vector equality enforced, each dot product spanning full augmented width $20{,}662$ using one authoritative \texttt{max\_rad\_cc}; $36$ lifted full-core $\mathrm{cap}_{\mathrm{sq}}$ lower bounds on both \texttt{sm\_80} and \texttt{sm\_90}; and GPU residual spot-check comparison across $32$ strictly distinct canonical-support orbits per run); and the complete scalar theorem assembly with fixed $\gamma_c = 1/2$, explicit zero pinning residual ($\mathrm{pin\_res\_hi} = 0$), and fail-closed architecture binding ($Q_3$ Sylvester minors, $K_0, Y_0, Z_1, Z_2, \Delta, r^*, r_+, p(r^*), p(r_+^{\mathrm{arch}}) < 0, Z_1 + Z_2 r^*, c^*$, and non-laminar/3D/\texttt{N3}-exclusion separation) reading \texttt{norm\_Lcolc\_hi} and \texttt{norm\_X\_hi} directly from JSON without log-text parsing. Note that \texttt{src/pipe\_poly\_basis.py} (containing the exact weighted-Jacobi basis, analytical Lommel normalizer, weighted Chebyshev Gram builder, $Q_{\mathrm{up}}$ constructor, and residual witness certifier) is a shared library used by both the generator and the CPU verifier, not a second independent re-implementation.
+  \item \emph{Rests on the closed-source directed-rounding GPU engine (not recomputed on CPU; only sampled matrix entries, published compiled-kernel PTX/SASS classification records, and mutants are audited):} the $19$ closed-engine global bound groups ($17$ scalars + $2$ SVD triples = $23$ numeric leaves per point) loaded from the GPU-intermediate certificate JSONs \texttt{pipe\_cert\_Re*.json}---specifically $S_{\max}(U_0)$ ($268{,}500{,}992$-point Sylvester strain grid), $\alpha_{\mathrm{col}}$, $\alpha_\infty$, dense Jacobian assembly ($92{,}946 \times 20{,}661$), $E_{cc}$, $\norm{A_c}_2$, $\norm{W_{c,\mathrm{col}}^T}_2$, $R_{\mathrm{off}}$, $\mu_{\mathrm{col}}$, $\norm{L_{\mathrm{col},c}}_2$, $\norm{A_c L_{c,\mathrm{col}}}_2$, $d_{1,\mathrm{ext}}$, $d_{2,c,\mathrm{ext}}$, $d_{2,\mathrm{col},\mathrm{ext}}$, $d_{1,\mathrm{far}}$ (which already includes the GPU complementary-energy wave-speed tail, so adding CPU $c_{\mathrm{far,ub}}$ in quadrature is strictly conservative), $d_{2,\mathrm{far}}$, $d_{2,c,\mathrm{far}}$, $d_{2,\mathrm{col},\mathrm{far}}$, and the SVD triples ($u_{\mathrm{hi}}$, $\mathrm{rem}_{\mathrm{hi}}$, $\mathrm{frob}_{\mathrm{far}}$ for $A_c$ and $W_{c,\mathrm{col}}^T$). Note also that both GPU runs (\texttt{sm\_80} and \texttt{sm\_90}) execute the same quadrature, normalization, and orchestration codebase, so dual-architecture parity guards against hardware/compiler/architecture-specific defects rather than shared algorithmic logic bugs. For every such closed-engine group, \texttt{src/\allowbreak verify\_\allowbreak arb\_\allowbreak cpu\_\allowbreak pipe.py} prints \texttt{NOT INDEPENDENTLY CHECKED (closed GPU certificate)} explicitly alongside the value ($19 \times 6 = 114$ per-run notices total). The archived \texttt{pipe\_\allowbreak cert\_\allowbreak Re*.json} files carry stage tag \texttt{gpu\_\allowbreak intermediate\_\allowbreak pre\_\allowbreak cpu\_\allowbreak residual\_\allowbreak and\_\allowbreak cfar\_\allowbreak assembly} (prior to folding the CPU residual and CPU $c_{\mathrm{far,ub}}$), whereas \texttt{results/\allowbreak pipe\_\allowbreak arb\_\allowbreak cpu\_\allowbreak verification.json} records the final assembled theorem bounds reported in Tables~\ref{tab:branch_summary}--\ref{tab:arb_verification}.
+\end{itemize}
+Because the global dense operator norms, strain and coercivity bounds are not recomputed on CPU in this public release, we audit the closed GPU engine via three safeguards---(1) published compiled-kernel PTX/SASS classification records of all $50/50$ kernels on both \texttt{sm\_80} and \texttt{sm\_90} plus an explicit host-side bound-path rounding audit, (2) automated negative-control mutant testing (envelope-sign and rounding-only mutants), and (3) full-closure cross-architecture execution on NVIDIA \texttt{sm\_80} (A100) and \texttt{sm\_90} (H100)---together with machine-checked acceptance criteria (\texttt{acceptance\_criteria.json}, archived alongside the results rather than as a prior preregistration). As disclosed in Section~\ref{sec:gpu_arb_sass}, these safeguards are necessary rather than sufficient checks of end-to-end correctness.
+
+\subsection{Compiled-kernel PTX/SASS inspection, host-side bound-path audit, and mutants}
+\label{sec:gpu_arb_sass}
+All $50/50$ compiled CUDA kernels are built with \texttt{--fmad=false -prec-div=true -prec-sqrt=true} and zero bare \texttt{ldexp} calls (using subnormal-safe directed-rounding power-of-two scaling steps). Published PTX and SASS audit records generated during compilation of all $50/50$ kernels on both \texttt{sm\_80} and \texttt{sm\_90} (Table~\ref{tab:arb_verification}) report zero PTX \texttt{fma} instructions, zero \texttt{DFMA} instructions outside NVIDIA's \texttt{MUFU.RSQ}/\texttt{MUFU.RCP64H} square-root and division emulation sequences, zero \texttt{FFMA} instructions, and zero bare \texttt{ldexp} calls. Strictly within these $50$ compiled CUDA kernels, our automated kernel-name and instruction-window classifier assigns all $415$ recorded \texttt{DADD.RN} ($176$) and \texttt{DMUL.RN} ($239$) instructions per architecture to expected non-bound-path roles (MUFU div/sqrt emulation windows, bit-exact IEEE-754 unary negation \texttt{DADD Rd, -RZ, -Rs}, dyadic wavenumber scaling, quadrant/octave index selection, midpoint extraction, or power-of-two limb scaling in CRT recovery), leaving $0$ unclassified instructions under that automated kernel/window check on either architecture (we note that public artifacts allow tallying and validating these published classification records and running the kernel soundness/mutant batteries rather than independently disassembling a compiled GPU binary, and the classifier is a kernel/window check rather than a formal per-instruction dataflow proof).
+
+Because PTX/SASS inspection covers only compiled \texttt{nvcc} kernels and cannot see host-side PyTorch/NumPy tensor operations in the Python orchestration layer, we explicitly audit \emph{every} host-side floating-point operation in a bound path of the GPU certificate generator, enclosing each operation either by directed outward rounding or by compensated round-to-nearest with an explicit upward-rounded error bound:
+\begin{enumerate}
+  \item \emph{Helical index and wavenumber scaling (\texttt{mul\_i\_iv\_vec}):} multiplying interval endpoints by $m + 1$, $m - 1$, $m$, and $k \cdot (39/16)$ (used in $d_{2,c,\mathrm{far}}$ and $d_{2,\mathrm{col},\mathrm{far}}$) is outward-rounded via \texttt{torch.nextafter($\cdot$, $\mp\infty$)} (replacing an earlier round-to-nearest helper \texttt{mul\_i\_exact\_vec} that assumed integer/dyadic multipliers gave exact binary64 products).
+  \item \emph{Diagonal $-1.0$ subtractions and slab Gram accumulation:} in-place subtractions forming $L_{cc} - I$ (used for $B_0$ and $B_0^*$ captured-energy reductions: \texttt{bm\_B -= 1.0}, \texttt{bm\_Bs -= 1.0}, and \texttt{L\_cc\_B.\allowbreak diagonal().\allowbreak sub\_(1.0)}; note $I_c - A_c L_{cc}$ is formed inside the Ozaki-II CUDA kernel) add explicit upward-rounded $1$--$2$-ULP error margins ($\mathrm{nextafter}(|x|\cdot 2^{-52}, +\infty)$ and $\mathrm{ru\_mul}(\max|\mathrm{diag}|, 2^{-52})$) directly into the corresponding radius bounds; similarly, row-slab Gram accumulation \texttt{G\_sum.add\_(G\_s)} uses IEEE-754 round-to-nearest addition paired with an explicit upward-rounded Frobenius error enclosure $2^{-53}(\norm{G_{\mathrm{sum}}}_F + \norm{G_s}_F) + N\cdot 2^{-1074}$ folded directly into \texttt{G\_rad\_frob}.
+  \item \emph{Base-field Reynolds scaling and interval helpers:} \texttt{pack\_c\_col} (multiplying base-field intervals by non-power-of-two $\ReNum_P \in \{2112, 2176, 2240, 2304\}$), \texttt{iv\_avg}, \texttt{half4}, \texttt{scale\_re4}, \texttt{mac3}, and midpoint-to-radius conversions (\texttt{col\_c\_mid}) all apply explicit \texttt{nextafter($\cdot$, $\mp\infty$)} outward rounding so subnormal underflow and non-dyadic products cannot round inward.
+  \item \emph{Scalar norm and reduction assemblies:} every scalar upper/lower bound combination uses directed rounding (\texttt{rd\_add}/\texttt{ru\_add}, \texttt{rd\_mul}/\texttt{ru\_mul}, \texttt{rd\_sqrt}/\texttt{ru\_sqrt}) via \texttt{math.nextafter}, and all final theorem inequalities are re-evaluated in $\ge 266$-bit FLINT/Arb on CPU.
+\end{enumerate}
+
+To rule out tautological kernel checks, we compile two negative-control mutant binaries from the exact same CUDA source: an envelope-sign mutant (\texttt{-DMUTANT\_ENVELOPE\_SIGN}, inverting envelope-radius signs) and a rounding-only mutant (\texttt{-DMUTANT\_ROUNDING\_ONLY}, reversing only the IEEE-754 directed-rounding modes \texttt{rd} $\leftrightarrow$ \texttt{ru}). Five active kernel suites are used in pipe certification (2D Mid-Rad FFT, Ozaki-II, Pipe3D Fused Jacobian, trig/exp, and Batched IvGEMM); a sixth shared-library suite (Conv3D, unused in pipe certification) is retained in the battery for completeness. On both \texttt{sm\_80} and \texttt{sm\_90}, the CPU FLINT/Arb verifier records $0$ clean violations, $0$ deep-subnormal violations ($10^{-320}$ Ozaki-II at $400$-digit Arb, strictly $< 10^{-315}$, and $e^{-780}$), and $52/52$ ($100\%$) envelope-sign mutants caught (note that the archived \texttt{sm\_80} and \texttt{sm\_90} G1 battery NPZs are byte-identical, SHA-256 \texttt{61e5b800...}, reflecting identical deterministic inputs and identical IEEE-754 directed-rounding outputs across both architectures; by contrast, the \texttt{sm\_80} and \texttt{sm\_90} $\ReNum_P = 2048$ spot-check NPZs have distinct SHA-256 digests bound to their respective architectures in the manifest and verifier). Plain wide-interval rounding-only mutants caught $0/12$ Conv3D and $0/4$ FFT2D trials because outward-rounded input interval widths masked single-ULP rounding inversions; accordingly, the battery enforces dedicated rounding-only trials across all six suites ($40$ point-input and $8$ interval-input fixtures per architecture), catching $48/48$ ($100\%$) on both \texttt{sm\_80} and \texttt{sm\_90}. \emph{Important disclosure:} an earlier build of the engine passed the complete PTX/SASS audit, kernel soundness battery, and mutant suites while still containing a host-side reduction-mode bug (\texttt{rd\_mode=1} instead of \texttt{rd\_mode=0} on $\mathrm{cap}_{\mathrm{sq}}$); those kernel safeguards therefore provide necessary checks on arithmetic primitives, not sufficient proof of end-to-end pipeline correctness.
+
+\subsection{Dual-architecture \texorpdfstring{\texttt{sm\_80}}{sm\_80} vs.\ \texorpdfstring{\texttt{sm\_90}}{sm\_90} full-closure hardware parity}
+Table~\ref{tab:shell_coercivity} and Figure~\ref{fig:shells_parity}(b) compare the reference point $\ReNum_P = 2048$ executed independently end-to-end on NVIDIA A100 (\texttt{sm\_80}) and NVIDIA H100 (\texttt{sm\_90}) with identical audited host bound paths, fixed downward-rounding $\mathrm{cap}_{\mathrm{sq}}$ reduction (\texttt{rd\_mode=0}), and identical adaptive Region-B trial space $N_{\mathrm{tr}}(m) = \max(48, \min(80, \lfloor (168 - m)/2 \rfloor))$. Both architectures independently certify full theorem closure ($Q_3 \succ 0$, $\Delta > 0$, $p(r^*) < 0$, $0$ $\mathrm{cap}_{\mathrm{sq}}$ violations across all $6$ sampled lifted groups of sizes $40$--$152$ on each GPU). All $9$ GPU-computed shared blocks and all $16$ deterministic GPU-dependent blocks through $d_{1,\infty}$ (excluding the three purely CPU-computed rows $C_4^2$, $\norm{F}_{V^*}$, and $c_{\mathrm{far,ub}}$, which are identical by construction, and noting that $d_{1,\infty}$ is CPU-reassembled from GPU intermediates to $0.2914273$ versus archived raw GPU $0.2842749$ on \texttt{sm\_80}) agree to $\le 0.65\,\mathrm{ppm}$, with exactly $13$ of $16$ within $0.02\,\mathrm{ppm}$ (the three exceptions are $E_{cc}$ at $0.642\,\mathrm{ppm}$, $R_{\mathrm{off}}$ at $0.360\,\mathrm{ppm}$, and $\delta_{\mathrm{col}}$ at $0.633\,\mathrm{ppm}$). The small $0.017\%$--$0.025\%$ difference ($173.8$--$254.0\,\mathrm{ppm}$) in $d_{2,c,\infty}$ and $d_{2,\mathrm{col},\infty}$ is consistent with differences in the untrusted randomized $K_{\mathrm{SVD}} = 512$ low-rank preconditioner $M = U_K S_K + R_K$ (we did not run a controlled same-witness comparison to establish exclusivity), yielding full-closure bounds agreeing to $3.54\,\mathrm{ppm}$ on $K_0$ ($596.5138$ vs.\ $596.5117$) and $7.68\,\mathrm{ppm}$ on $r^*$ ($2.2216 \times 10^{-7}$ on both architectures; the $2.0\,\mathrm{ppm}$ threshold in \texttt{acceptance\_criteria.json} applies specifically to those deterministic GPU-computed shared blocks, whereas full-closure bounds agree to $3.54$--$7.68\,\mathrm{ppm}$). In addition, all five \texttt{sm\_80} runs and the \texttt{sm\_90} run export full-width $(I_c - A_c L_{cc,\mathrm{mid}})$ and $|A_c|\cdot J_{\mathrm{rad}}$ witnesses ($2{,}304$ total evaluations across the six runs: $256$ structured + $128$ pairwise-disjoint random \texttt{samp\_ecc} coordinates per run, each dot product spanning full augmented width $20{,}662$ from the augmented column arrays \texttt{L\_cc\_cols\_16} [$16$ structured columns] and \texttt{L\_cc\_rand\_cols\_32} [$32$ random columns]---$48$ distinct columns disjoint from the $64$ Jacobian-export columns in \texttt{L\_cc\_mid\_64}), alongside $1{,}440$ direct $266$-bit Arb Jacobian checks on all $48$ exported \texttt{L\_cc} columns and $288$ Arb row $2$-norm checks $\norm{A_{c,i,:}}_2 \le \norm{A_c}_2$, all verified with $0$ violations.
+
+% ============================================================================
+\section{Quantitative Certificates, Scope Boundaries, and Availability}
+\label{sec:results}
+% ============================================================================
+
+\input{tab_branch_summary.tex}
+
+\input{tab_shell_coercivity.tex}
+
+\input{tab_arb_verification.tex}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_pipe_radii_and_branch.pdf}
+  \caption{\textbf{(a)} Certified radii polynomials $p(r) = \frac{1}{2} Z_2 r^2 - (1 - Z_1)r + Y_0$ across all five isolated Reynolds numbers $\ReNum_P \in \{2048, 2112, \allowbreak 2176, \allowbreak 2240, 2304\}$, showing the strictly negative validation intervals $(r_-, r_+)$ (where $p(r) < 0$ certifies existence and uniqueness; strict contraction $Z_1 + Z_2 r < 1$ holds up to $(1-Z_1)/Z_2 = \frac{1}{2}(r_- + r_+)$) and certified enclosure radii $r^*$ (filled circles). \textbf{(b)} Certified discriminant lower bound $\Delta_{\mathrm{lo}} > 0$, contraction factor $Z_1 + Z_2 r^* < 1$, and exact augmented linearization defect $Z_1$ across the five points.}
+  \label{fig:radii_branch}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig3_pipe_shells_and_parity.pdf}
+  \caption{\textbf{(a)} Four-shell cylindrical Bessel--Stokes spectral decomposition ($R_c = 78$, $R_N = 96$, $R_{\mathrm{ext}} = 128$, $92{,}946$ discrete modes plus continuous cylindrical Stokes complementary-energy and weighted-Chebyshev-Gram far tail $R > 128 \to \infty$, depicted schematically with a finite hatched bar height). \textbf{(b)} Cross-architecture relative agreement (ppm, log scale with $10^{-9}$\,ppm plotting floor for exact zeros) between NVIDIA \texttt{sm\_80} (A100) and \texttt{sm\_90} (H100) across the nine GPU-computed shared blocks and full-closure bounds ($K_0, r^*$) at $\ReNum_P = 2048$.}
+  \label{fig:shells_parity}
+\end{figure}
+
+Tables~\ref{tab:branch_summary}--\ref{tab:arb_verification} and Figures~\ref{fig:radii_branch}--\ref{fig:shells_parity} collect all quantitative bounds of Theorem~\ref{thm:main}. Across all five Reynolds numbers, the certified perturbation norm $\norm{u^*}_V$ exceeds $r^*$ by more than $2.83 \times 10^6$, and both the strictly non-axisymmetric ($m \ge 3$) and strictly axially varying ($k \ge 1$) projections exceed $r^*$ by more than $9.00 \times 10^5$, proving genuine three-dimensionality and non-laminar separation. Every bound in Tables~\ref{tab:branch_summary}--\ref{tab:shell_coercivity} is rounded strictly outward using exact binary-rational arithmetic (\texttt{Decimal.from\_float} with \texttt{ROUND\_CEILING}/\texttt{ROUND\_FLOOR}) and cross-checked deterministically against the locked JSON certificates.
+
+\subsection{Scope boundaries and future directions}
+Three natural extensions lie outside Theorem~\ref{thm:main} and remain open for future work: (1) validated pseudo-arclength continuation to connect the five certified isolated points, classify their branch topology, and locate any saddle-node turning point below $\ReNum_P = 2048$; (2) computer-assisted spectral stability (eigenvalue enclosure of the linearization) to certify the exact Morse index of the five certified waves; and (3) extending the pole-regular cylindrical Bessel--Stokes framework to other azimuthal symmetries (including \texttt{N2}, \texttt{N3}, \texttt{N4}, mirror-symmetric \texttt{M1}, and asymmetric \texttt{S1} waves \cite{PringleKerswell2007,PringleDuguetKerswell2009}), to relative periodic orbits in pipe flow, and to an open CPU reference verifier for all global dense operator norms.
+
+\subsection{Code and certificate availability}
+The locked proof certificates, exact weighted-Jacobi polynomial velocity fields, compact cylindrical Bessel--Stokes mode catalog, published compiled-kernel PTX/SASS audit classification records, kernel soundness batteries, standalone zero-GPU $\ge 266$-bit CPU FLINT/Arb verifier (including rigorous Arb Stokes catalog completeness for $R \le 96$ and the full catalog $R \le 128$, complete CPU all-orbit PDE residual verification feeding $Y_0$, and negative-control test suites), deterministic table/figure scripts, and single-command reproduction pipeline (\texttt{./reproduce.sh --cpu-only}) are publicly available under the MIT License at \url{https://github.com/krisselberg/pipe-3d-cap-cert} (tag \texttt{v1.0.0}, supporting both live release download and offline reproduction via \texttt{--assets-dir}). In accordance with the trust boundary stated in Section~\ref{sec:gpu_arb}, the closed-source GPU certificate generator is not included in the public certificate repository: Stokes catalog completeness ($R \le 96$ and $R \le 128$), all-mode Lommel amplitude bounds, the complete all-orbit PDE residual, the wave-speed far-tail bound $c_{\mathrm{far,ub}}$, the conservative far-tail mask allowance $D_{\mathrm{mask}}$, and the scalar theorem assembly are verified directly on CPU without a GPU. Global dense operator norms, strain and coercivity bounds rest on the closed-source directed-rounding GPU engine and are not recomputed on CPU; public consumers audit sampled matrix entries, inspect the published PTX/SASS classification records, and execute the kernel soundness and mutant batteries rather than independently disassembling a compiled GPU binary.
+
+\section*{Use of AI Assistance}
+The solver implementations, verification and plotting scripts, and manuscript text were developed with generative AI coding and writing assistance. All reported numerical results, tables, and figures were produced by compiling and executing those solvers and verification scripts directly on the author's workstation or cloud compute instances, and all analytical checks, benchmark comparisons, and scientific interpretations were reviewed and verified by the author.
+
+{\small
+\bibliographystyle{plain}
+\bibliography{references}
+}
+
+\end{document}

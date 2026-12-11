@@ -1,0 +1,65 @@
+{
+  "N_q": 128,
+  "M_g": 124,
+  "R_c": 78.0,
+  "R_ext": 128.0,
+  "A_c_ub": 0.801,
+  "B_c_morb_amp_ub": 0.97,
+  "catalog_modes_amplitude_verified": 47139,
+  "catalog_core_modes_amplitude_verified": 10574,
+  "catalog_max_amp_ext_hi": 0.8009873484640239,
+  "catalog_max_morb_amp_core_hi": 0.9694331749102046,
+  "points": [
+    {
+      "Re_P": 2048,
+      "quad_err_exact_arb_hi": 6.847585325700632e-19,
+      "quad_err_used_hi": 1.041363218752693e-17,
+      "quad_err_rho_gl": 2.7,
+      "delta_bessel_V_exact_arb_hi": 2.4668852459475443e-11,
+      "delta_bessel_V_used_hi": 1.233134177285742e-09,
+      "delta_bessel_rho": 1.9,
+      "PASS": true
+    },
+    {
+      "Re_P": 2112,
+      "quad_err_exact_arb_hi": 5.635694957483825e-19,
+      "quad_err_used_hi": 8.557092532653318e-18,
+      "quad_err_rho_gl": 2.7,
+      "delta_bessel_V_exact_arb_hi": 2.031604934846984e-11,
+      "delta_bessel_V_used_hi": 1.0019039619894786e-09,
+      "delta_bessel_rho": 1.9,
+      "PASS": true
+    },
+    {
+      "Re_P": 2176,
+      "quad_err_exact_arb_hi": 5.286359505414254e-19,
+      "quad_err_used_hi": 8.014991199726111e-18,
+      "quad_err_rho_gl": 2.7,
+      "delta_bessel_V_exact_arb_hi": 1.9073524718920562e-11,
+      "delta_bessel_V_used_hi": 9.293920729842208e-10,
+      "delta_bessel_rho": 1.9,
+      "PASS": true
+    },
+    {
+      "Re_P": 2240,
+      "quad_err_exact_arb_hi": 5.239375737848705e-19,
+      "quad_err_used_hi": 7.932850766688712e-18,
+      "quad_err_rho_gl": 2.7,
+      "delta_bessel_V_exact_arb_hi": 1.8916717579434516e-11,
+      "delta_bessel_V_used_hi": 9.132768658061775e-10,
+      "delta_bessel_rho": 1.9,
+      "PASS": true
+    },
+    {
+      "Re_P": 2304,
+      "quad_err_exact_arb_hi": 5.361753257009563e-19,
+      "quad_err_used_hi": 8.107604471209435e-18,
+      "quad_err_rho_gl": 2.7,
+      "delta_bessel_V_exact_arb_hi": 1.9364238189184735e-11,
+      "delta_bessel_V_used_hi": 9.287975132965697e-10,
+      "delta_bessel_rho": 1.9,
+      "PASS": true
+    }
+  ],
+  "ALL_PASS": true
+}

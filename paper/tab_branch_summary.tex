@@ -1,0 +1,20 @@
+\begin{table}[t]
+\centering
+\caption{Five isolated certified 3D circular Hagen--Poiseuille pipe traveling waves in $\VG$ ($\mathcal{G} = \langle R_3, \mathcal{S}\rangle \cong D_3$, order-$6$ three-fold shift-reflect symmetry, distinct from Pringle--Duguet--Kerswell's \texttt{N3} family; exact axial wavenumber $\alpha = 39/16$, $\gamma_c = 1/2$, four-shell decomposition $R_c = 78$, $R_N = 96$, $R_{\mathrm{ext}} = 128$, $92{,}946$ discrete modes plus continuous far tail $R > 128 \to \infty$). Bulk Reynolds number $\ReNum_m = 2 \ReNum_P U_{\mathrm{bulk}}$ and wave-speed ratio $c^*/U_{\mathrm{bulk}}$ are enclosed to relative width $<10^{-5}$ in $\ge 266$-bit CPU Arb; all inequality bounds round strictly outward from the CPU Arb theorem assembly with CPU-computed all-orbit $\|F(\bar{u},\bar{c})\|_{V^*}$ feeding $Y_0$ directly, and printed $(Z_1, Z_2, r^*, Z_1 + Z_2 r^*)$ are jointly consistent (global dense operator norms, strain and coercivity bounds rest on a closed-source directed-rounding GPU engine and are not recomputed on CPU; only sampled matrix entries, published compiled-kernel PTX/SASS classification records, and mutants are audited; see Section~\ref{sec:gpu_arb}).}
+\label{tab:branch_summary}
+\setlength{\tabcolsep}{2.4pt}
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}rrrcccccccccc@{}}
+\toprule
+$\ReNum_P$ & $\ReNum_m$ & $c^*/U_{\mathrm{b}}$ & $\lambda_{\min}(Q_3)\ge$ & $K_0\le$ & $\|F\|_{V^*}\le$ & $Y_0\le$ & $Z_1\le$ & $Z_2\le$ & $\Delta\ge$ & $r^*$ & $Z_1+Z_2 r^*\le$ & $c^*$ enclosure \\
+\midrule
+2048 & $1641.6$ & $1.323$ & $0.04870$ & $596.52$ & $1.599 \times 10^{-10}$ & $9.536 \times 10^{-8}$ & $0.17252$ & $2.481 \times 10^{6}$ & $0.2117$ & $2.2216 \times 10^{-7}$ & $0.7237$ & $[0.5301792,\,0.5301802]$ \\
+2112 & $1711.3$ & $1.335$ & $0.04337$ & $346.27$ & $1.028 \times 10^{-10}$ & $3.560 \times 10^{-8}$ & $0.08576$ & $1.485 \times 10^{6}$ & $0.7301$ & $6.0368 \times 10^{-8}$ & $0.1755$ & $[0.5408550,\,0.5408553]$ \\
+2176 & $1775.9$ & $1.342$ & $0.03578$ & $324.26$ & $8.054 \times 10^{-11}$ & $2.612 \times 10^{-8}$ & $0.07758$ & $1.433 \times 10^{6}$ & $0.7760$ & $4.3444 \times 10^{-8}$ & $0.1399$ & $[0.5478201,\,0.5478204]$ \\
+2240 & $1838.5$ & $1.348$ & $0.02781$ & $361.50$ & $7.429 \times 10^{-11}$ & $2.686 \times 10^{-8}$ & $0.08779$ & $1.644 \times 10^{6}$ & $0.7438$ & $4.5397 \times 10^{-8}$ & $0.1625$ & $[0.5531287,\,0.5531290]$ \\
+2304 & $1899.9$ & $1.352$ & $0.01957$ & $494.91$ & $6.888 \times 10^{-11}$ & $3.409 \times 10^{-8}$ & $0.12537$ & $2.315 \times 10^{6}$ & $0.6071$ & $6.1833 \times 10^{-8}$ & $0.2686$ & $[0.5574476,\,0.5574480]$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
