@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use these verification certificates, CPU verifiers, or manuscript materials, please cite this work."
+title: "A Computer-Assisted Existence Proof of Three-Dimensional Traveling Waves in Circular Hagen-Poiseuille Pipe Flow"
+type: software
+authors:
+  - family-names: "Selberg"
+    given-names: "Kristoffer"
+    email: "kselberg@alumni.princeton.edu"
+    orcid: "https://orcid.org/0009-0007-7995-7655"
+    affiliation: "Independent Researcher"
+repository-code: "https://github.com/krisselberg/pipe-3d-cap-cert"
+url: "https://github.com/krisselberg/pipe-3d-cap-cert"
+version: "1.0.0"
+date-released: "2026-12-10"
+license: "MIT"
+keywords:
+  - "Navier-Stokes equations"
+  - "Hagen-Poiseuille pipe flow"
+  - "traveling waves"
+  - "computer-assisted proof"
+  - "radii polynomial"
+  - "FLINT Arb"
+  - "validated numerics"
