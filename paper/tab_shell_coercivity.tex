@@ -1,40 +1,39 @@
 \begin{table}[t]
 \centering
-\caption{Four-shell spectral decomposition, interval-GEMM / Rump Shift-Cholesky coercivity bounds, and cross-architecture \texttt{sm\_80} (A100) vs.\ \texttt{sm\_90} (H100) full-closure hardware parity at $\ReNum_P = 2048$ ($n_c = 20{,}661$, $n_{\mathrm{col}} = 18{,}171$, $n_{\mathrm{ext}} = 54{,}114$, $K_{\mathrm{SVD}} = 512$, adaptive Region-B trial degree $N_{\mathrm{tr}}(m) = \max(48, \min(80, \lfloor(168-m)/2\rfloor))$ on both GPUs, plus CPU all-orbit residual $\|F\|_{V^*}$ and CPU Arb wave-speed tail $c_{\mathrm{far,ub}}$). All 9 GPU-computed shared blocks and all 16 deterministic GPU-dependent blocks through $d_{1,\infty}$ agree to $\le 0.65\,\mathrm{ppm}$, with exactly 13 of 16 within $0.02\,\mathrm{ppm}$ (the three exceptions are $E_{cc}$ at $0.642\,\mathrm{ppm}$, $R_{\mathrm{off}}$ at $0.360\,\mathrm{ppm}$, and $\delta_{\mathrm{col}}$ at $0.633\,\mathrm{ppm}$); the three purely CPU-computed rows ($C_4^2$, $\|F\|_{V^*}$, $c_{\mathrm{far,ub}}$) are identical by construction. Rows marked CPU-reassembled (e.g., $d_{1,\infty}$: corrected $0.2914273$ vs.\ raw GPU $0.2842749$ on \texttt{sm\_80}) combine GPU intermediates with CPU Arb terms ($c_{\mathrm{far,ub}}$, $D_{\mathrm{mask}}$). Both GPUs independently close $Q_3 \succ 0$ and the radii polynomial with $0$ \texttt{cap\_sq} violations. Global dense GPU operator norms, strain and coercivity bounds are not recomputed on CPU; all displayed bounds round strictly outward.}
+\caption{Four-shell cylindrical Bessel--Stokes decomposition ($n_c = 20{,}661$, $n_{\mathrm{col}} = 18{,}171$, $n_{\mathrm{ext}} = 54{,}114$, verified rank-$K_{\mathrm{SVD}} = 512$ low-rank split, adaptive Region-B trial degree $N_{\mathrm{tr}}(m) =\allowbreak \max(48,\allowbreak \min(80,\allowbreak \lfloor(168-m)/2\rfloor))$), six-fold $D_3$ orbit-reduced strain coercivity ($134{,}250{,}496$ indexed cylindrical sample orbits covering $805{,}502{,}976$ full-cylinder points), Collar-Identity symmetrizer bounds, and unconditional $\delta_{\mathrm{Bessel},V}$ continuous far-tail bounds across all five certified Reynolds numbers $\ReNum_P \in \{2048, 2112, 2176, 2240, 2304\}$. All inequalities round strictly outward; $\tau$ is the exact stored symmetrizer weight and $r^*$ matches Table~\ref{tab:branch_summary}.}
 \label{tab:shell_coercivity}
 \footnotesize
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}lccc@{}}
+\begin{tabular}{@{}lccccc@{}}
 \toprule
-Certified quantity & \texttt{sm\_80} (A100) & \texttt{sm\_90} (H100) & Rel.\ diff.\ (ppm) \\
+Certified quantity & $\ReNum_P = 2048$ & $\ReNum_P = 2112$ & $\ReNum_P = 2176$ & $\ReNum_P = 2240$ & $\ReNum_P = 2304$ \\
 \midrule
-\multicolumn{4}{@{}l}{\textit{Shared $N_{\mathrm{tr}}$-independent bounds (9 GPU-computed blocks; 2 CPU-computed rows)}} \\
-Cylindrical Sobolev constant $C_4^2 \le$ (CPU Arb) & $0.8447574$ & $0.8447574$ & identical by construction (CPU) \\
-Strain coercivity $S_{\max}(U_0) \le$ (GPU) & $1.174021$ & $1.174021$ & $0.00$ \\
-Collar coercivity floor $\alpha_{\mathrm{col}} \ge$ (GPU) & $0.604800$ & $0.604800$ & $0.00$ \\
-Tail coercivity floor $\alpha_{\infty} \ge$ (GPU) & $0.739106$ & $0.739106$ & $0.00$ \\
-All-to-$\infty$ residual $\|F(\bar{u},\bar{c})\|_{V^*} \le$ (CPU) & $1.599 \times 10^{-10}$ & $1.599 \times 10^{-10}$ & identical by construction (CPU) \\
-Core inverse defect $E_{cc} = \|I_c - A_c L_{cc}\|_F \le$ (GPU) & $1.058 \times 10^{-7}$ & $1.058 \times 10^{-7}$ & $0.65$ \\
-Core inverse norm $\|A_c\|_2 \le$ (GPU) & $190.2773$ & $190.2773$ & $0.01$ \\
-Collar-core block norm $\|L_{\mathrm{col},c}\|_2 \le$ (GPU) & $3.788032$ & $3.788032$ & $0.01$ \\
-Core-collar product norm $\|A_c L_{c,\mathrm{col}}\|_2 \le$ (GPU) & $2.066930$ & $2.066930$ & $0.01$ \\
-Extended shell coupling $d_{1,\mathrm{ext}} = \|L_{\mathrm{ext},c}\|_2 \le$ (GPU) & $0.153225$ & $0.153225$ & $0.01$ \\
-Core-extended coupling $d_{2,c,\mathrm{ext}} = \|A_c L_{c,\mathrm{ext}}\|_2 \le$ (GPU) & $0.386398$ & $0.386398$ & $0.01$ \\
-\midrule
-\multicolumn{4}{@{}l}{\textit{Full-closure Collar-Identity and continuous far-tail bounds (adaptive $N_{\mathrm{tr}}(m)$ on both GPUs)}} \\
-Off-diagonal defect $\|R_{\mathrm{off}}\|_F \le$ (GPU) & $1.459 \times 10^{-8}$ & $1.459 \times 10^{-8}$ & $0.37$ \\
-Collar coupling norm $\|W_{c,\mathrm{col}}^T\|_2 \le$ (GPU) & $19.2085$ & $19.2085$ & $0.01$ \\
-Symmetrizer norm $\|W\|_2 \le$ (CPU-reassembled) & $29.0557$ & $29.0557$ & $0.01$ \\
-Collar Schur coercivity $\mu_{\mathrm{col}}(\tau) \ge$ (GPU) & $0.521403$ & $0.521403$ & $0.01$ \\
-Collar algebraic defect $\delta_{\mathrm{col}} \le$ (CPU-reassembled) & $9.100 \times 10^{-7}$ & $9.099 \times 10^{-7}$ & $0.64$ \\
-Effective collar floor $\mu_{\mathrm{col}}^{\mathrm{eff}} \ge$ (CPU-reassembled) & $0.521402$ & $0.521402$ & $0.01$ \\
-Wave-speed far-tail bound $c_{\mathrm{far,ub}} \le$ (CPU Arb) & $6.417 \times 10^{-2}$ & $6.417 \times 10^{-2}$ & identical by construction (CPU) \\
-Total tail coupling $d_{1,\infty} \le$ (CPU-reassembled; $c_{\mathrm{far,ub}}, D_{\mathrm{mask}}$) & $0.291428$ & $0.291428$ & $0.01$ \\
-Core-tail coupling $d_{2,c,\infty} \le$ (CPU-reassembled; $D_{\mathrm{mask}}$) & $0.879670$ & $0.879823$ & $173.84$ \\
-Collar-tail coupling $d_{2,\mathrm{col},\infty} \le$ (CPU-reassembled; $D_{\mathrm{mask}}$) & $0.448037$ & $0.447923$ & $254.01$ \\
-Coercivity floor $\lambda_{\min}(Q_3) \ge$ (CPU-reassembled) & $0.048709$ & $0.048709$ & $3.54$ \\
-Linearization inverse bound $K_0 \le$ (CPU-reassembled) & $596.5138$ & $596.5117$ & $3.54$ \\
-Certified radius $r^*$ (CPU-reassembled, exact-augmented) & $2.222 \times 10^{-7}$ & $2.222 \times 10^{-7}$ & $7.68$ \\
+Cylindrical Sobolev constant $C_4^2 \le$ & $0.8447574$ & $0.8447574$ & $0.8447574$ & $0.8447574$ & $0.8447574$ \\
+Strain grid bound $S_{\mathrm{grid}} \le$ & $1.160950$ & $1.158165$ & $1.156497$ & $1.155312$ & $1.154367$ \\
+Strain coercivity $S_{\max}(U_0) \le$ & $1.173521$ & $1.169360$ & $1.166925$ & $1.165219$ & $1.163889$ \\
+Collar coercivity floor $\alpha_{\mathrm{col}} \ge$ & $0.604968$ & $0.594068$ & $0.582638$ & $0.570991$ & $0.559237$ \\
+Tail coercivity floor $\alpha_{\infty} \ge$ & $0.739217$ & $0.732021$ & $0.724476$ & $0.716787$ & $0.709027$ \\
+Unconditional tail defect $\delta_{\mathrm{Bessel},V} \le$ & $2.467 \times 10^{-11}$ & $2.032 \times 10^{-11}$ & $1.908 \times 10^{-11}$ & $1.892 \times 10^{-11}$ & $1.937 \times 10^{-11}$ \\
+All-to-$\infty$ residual $\|F(\bar{u},\bar{c})\|_{V^*} \le$ & $1.592 \times 10^{-10}$ & $1.021 \times 10^{-10}$ & $7.978 \times 10^{-11}$ & $7.354 \times 10^{-11}$ & $6.813 \times 10^{-11}$ \\
+Core inverse defect $E_{cc} = \|I_c - A_c L_{cc}\|_F \le$ & $1.206 \times 10^{-8}$ & $8.645 \times 10^{-9}$ & $7.920 \times 10^{-9}$ & $7.752 \times 10^{-9}$ & $7.804 \times 10^{-9}$ \\
+Core inverse norm $\|A_c\|_2 \le$ & $190.2393$ & $121.2356$ & $101.1269$ & $92.1799$ & $91.7603$ \\
+Collar-core block norm $\|L_{\mathrm{col},c}\|_2 \le$ & $3.79942$ & $3.98419$ & $4.15423$ & $4.31779$ & $4.47766$ \\
+Core-collar product norm $\|A_c L_{c,\mathrm{col}}\|_2 \le$ & $2.06650$ & $2.10592$ & $2.13721$ & $2.15702$ & $2.18882$ \\
+Off-diagonal defect $\|R_{\mathrm{off}}\|_F \le$ & $1.511 \times 10^{-9}$ & $1.113 \times 10^{-9}$ & $1.124 \times 10^{-9}$ & $1.173 \times 10^{-9}$ & $1.234 \times 10^{-9}$ \\
+Collar coupling norm $\|W_{c,\mathrm{col}}^T\|_2 \le$ & $19.2047$ & $7.3212$ & $5.0660$ & $4.3106$ & $4.3916$ \\
+Symmetrizer weight $\tau$ & $0.11452$ & $0.10807$ & $0.10312$ & $0.09863$ & $0.09418$ \\
+Symmetrizer norm $\|W\|_2 \le$ & $29.0499$ & $15.0166$ & $11.6019$ & $10.0711$ & $9.7045$ \\
+Collar Schur coercivity $\mu_{\mathrm{col}}(\tau) \ge$ & $0.523519$ & $0.552406$ & $0.540861$ & $0.528992$ & $0.516959$ \\
+Collar algebraic defect $\delta_{\mathrm{col}} \le$ & $1.037 \times 10^{-7}$ & $7.902 \times 10^{-8}$ & $7.645 \times 10^{-8}$ & $7.829 \times 10^{-8}$ & $8.271 \times 10^{-8}$ \\
+Effective collar floor $\mu_{\mathrm{col}}^{\mathrm{eff}} \ge$ & $0.523519$ & $0.552406$ & $0.540861$ & $0.528992$ & $0.516959$ \\
+Extended coupling $d_{1,\mathrm{ext}} \le$ & $0.153192$ & $0.157776$ & $0.162429$ & $0.167148$ & $0.172079$ \\
+Wave-speed far-tail $c_{\mathrm{far,ub}} \le$ & $6.417 \times 10^{-2}$ & $6.026 \times 10^{-2}$ & $5.817 \times 10^{-2}$ & $5.680 \times 10^{-2}$ & $5.585 \times 10^{-2}$ \\
+Total tail coupling $d_{1,\infty} \le$ & $0.258537$ & $0.265528$ & $0.272913$ & $0.280473$ & $0.288667$ \\
+Core-tail coupling $d_{2,c,\infty} \le$ & $0.840464$ & $0.791930$ & $0.797403$ & $0.813768$ & $0.832823$ \\
+Collar-tail coupling $d_{2,\mathrm{col},\infty} \le$ & $0.421828$ & $0.437681$ & $0.457026$ & $0.476910$ & $0.496934$ \\
+Coercivity floor $\lambda_{\min}(Q_3) \ge$ & $0.060509$ & $0.055000$ & $0.047868$ & $0.040522$ & $0.032782$ \\
+Linearization inverse bound $K_0 \le$ & $480.0901$ & $273.0281$ & $242.3681$ & $248.5318$ & $296.0221$ \\
+Certified radius $r^*$ & $1.5064 \times 10^{-7}$ & $4.5701 \times 10^{-8}$ & $3.1156 \times 10^{-8}$ & $2.9526 \times 10^{-8}$ & $3.3252 \times 10^{-8}$ \\
 \bottomrule
 \end{tabular}%
 }

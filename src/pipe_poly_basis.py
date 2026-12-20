@@ -3,10 +3,10 @@
 Exact Mathematical Primitives for the 3D Circular Hagen-Poiseuille Pipe
 Navier-Stokes Traveling Wave Computer-Assisted Proof (Pipe-3D CAP).
 
-Zero GPU code. Shared cleanly between:
+100% Open-Source CPU mathematical core. Shared cleanly between:
   - Polynomial base-field generation and exact coefficient export
   - >=266-bit FLINT/Arb pre-certification preparation
-  - Standalone zero-GPU >=266-bit CPU FLINT/Arb verifier (shared library)
+  - Standalone >=266-bit Open-CPU FLINT/Arb verifier (shared library)
 
 Key exact properties:
   1. Exact V_G polynomial representation of u_bar (and u_0) in x = 2*r^2 - 1:
@@ -35,12 +35,6 @@ def require_cond(cond, msg="Verification check failed", exc_cls=RuntimeError):
     """Explicit runtime assertion immune to Python -O / -OO optimization."""
     if not cond:
         raise exc_cls(msg)
-
-
-def refuse_python_optimize():
-    """Refuse execution under Python -O / -OO so no debug/optimization flag can weaken checks."""
-    if (not __debug__) or (sys.flags.optimize != 0):
-        raise RuntimeError("Refusing to run verifier under Python -O/-OO optimization.")
 
 
 def exact_m_orb(m, k):
@@ -342,6 +336,35 @@ def validate_poly_field_npz(npz_obj, tag="poly_field"):
     }
 
 
+def enforce_poly_degree_caps(pf_sol, pf_u0, n_q_res=176, max_deg_sol=171, max_deg_u0=133):
+    """
+    Mandatory radial-degree and Gauss-Legendre exactness guard for BOTH standalone closure
+    and full Open-CPU verification BEFORE any GL-n_q_res quadrature executes.
+    Prevents high-degree polynomial perturbations vanishing at GL nodes (e.g. (1-s)*P_176(2s-1))
+    from slipping past exact Dirichlet/residual quadrature.
+    """
+    max_s_exact = 2 * int(n_q_res) - 1
+    for lbl, pf, cap in (("sol", pf_sol, int(max_deg_sol)), ("u0", pf_u0, int(max_deg_u0))):
+        du = int(pf["max_deg_r_u"])
+        dg = int(pf["max_deg_r_grad"])
+        dl = int(pf["max_deg_r_lap"])
+        ds = int(pf["max_dirichlet_deg_s"])
+        require_cond(du <= cap, f"Degree cap violated on {lbl}: max_deg_r_u={du} > {cap}")
+        require_cond(dg <= cap, f"Degree cap violated on {lbl}: max_deg_r_grad={dg} > {cap}")
+        require_cond(dl <= cap, f"Degree cap violated on {lbl}: max_deg_r_lap={dl} > {cap}")
+        require_cond(ds <= max_s_exact, f"GL-{n_q_res} Dirichlet degree exceeded on {lbl}: deg_s={ds} > {max_s_exact}")
+    # Mixed Dirichlet integrand (-Delta(u_bar - u_0)) . (u_bar - u_0) in s = r^2
+    mix_deg_s = (max(int(pf_sol["max_deg_r_u"]), int(pf_u0["max_deg_r_u"])) + max(int(pf_sol["max_deg_r_lap"]), int(pf_u0["max_deg_r_lap"]))) // 2
+    require_cond(mix_deg_s <= max_s_exact, f"GL-{n_q_res} mixed Dirichlet degree exceeded: {mix_deg_s} > {max_s_exact}")
+    # Squared Laplacian |Delta d_z u_0|^2 in s = r^2
+    lap_sq_deg_s = int(pf_u0["max_deg_r_lap"])
+    require_cond(lap_sq_deg_s <= max_s_exact, f"GL-{n_q_res} |Delta d_z u_0|^2 degree exceeded: {lap_sq_deg_s} > {max_s_exact}")
+    # Squared nonlinear residual |u_bar . grad u_bar|^2 in s = r^2
+    res_sq_deg_s = 2 * int(pf_sol["max_deg_r_u"])
+    require_cond(res_sq_deg_s <= max_s_exact, f"GL-{n_q_res} squared residual degree exceeded: {res_sq_deg_s} > {max_s_exact}")
+    return True
+
+
 # ============================================================================
 # 1. Exact Outward-Rounded Arb -> Binary64 Conversion Helpers
 # ============================================================================
@@ -502,61 +525,120 @@ def acb_to_f64_iv(z):
 # ============================================================================
 # 2. Exact 266-bit Arb Cylindrical Constants: C4^2, j_{nu,1}, Gauss-Legendre
 # ============================================================================
+_BESSEL_FIRST_ZERO_TABLE = None
+_BESSEL_FIRST_ZERO_SUMMARY = None
+
+
+def _bracket_single_bessel_zero_arb(nu):
+    """Compute a narrow >=120-digit Arb sign-changing bracket [a, b] with J_nu(a) > 0 > J_nu(b)."""
+    nu_a = arb(nu)
+    if nu == 0:
+        g = 2.4048255576957727
+    elif nu == 1:
+        g = 3.8317059702075125
+    else:
+        g = float(nu) + 1.8557571 * (float(nu) ** (1.0 / 3.0)) + 1.033150 * (float(nu) ** (-1.0 / 3.0))
+    x = arb(g)
+    for _ in range(12):
+        xm = arb(x.mid())
+        jv = xm.bessel_j(nu_a)
+        if nu == 0:
+            djv = -xm.bessel_j(arb(1))
+        else:
+            djv = (xm.bessel_j(arb(nu - 1)) - xm.bessel_j(arb(nu + 1))) * (arb(1) / arb(2))
+        x = xm - jv / djv
+    xm = arb(x.mid())
+    eps = arb(10) ** (-70)
+    a, b = xm - eps, xm + eps
+    fa, fb = a.bessel_j(nu_a), b.bessel_j(nu_a)
+    require_cond(bool(fa > 0) and bool(fb < 0), f"Sign-change IVT failed for j_{{{nu},1}}")
+    return a, b
+
+
+def certify_first_bessel_zeros_ordinal_arb(nu_max=126):
+    """
+    Rigorous >=266-bit Arb ordinal proof that [a_nu, b_nu] encloses the FIRST positive zero
+    j_{nu, 1} of J_nu(x) for every integer order nu = 0, 1, ..., nu_max:
+      Base (nu = 0): Direct Arb cell covering proves J_0 > 0 on [0, 1] (8 cells) and
+        J_0' = -J_1 < 0 on [1, a_0] (16 cells), with J_0(a_0) > 0 > J_0(b_0).
+      Induction (nu >= 1): Verify strict monotonicity b_{nu-1} < a_nu AND gap b_nu - a_{nu-1} < pi.
+        By strict first-root monotonicity (j_{nu-1, 1} < j_{nu, 1}) and the Dirichlet Wirtinger
+        inequality on y = sqrt(x) J_nu(x) solving y'' + (1 - (nu^2 - 1/4)/x^2) y = 0 (which gives
+        j_{nu, k+1} - j_{nu, k} > pi for nu >= 1), no earlier positive zero can lie below a_nu.
+        Also verifies j_{nu, 1} > nu directly for every nu >= 1.
+    """
+    global _BESSEL_FIRST_ZERO_TABLE, _BESSEL_FIRST_ZERO_SUMMARY
+    require_cond(HAS_FLINT, "python-flint (Arb) is required")
+    if not (isinstance(nu_max, int) and not isinstance(nu_max, bool) and 0 <= nu_max <= 126):
+        raise ValueError(f"nu_max must be an integer in [0, 126], got {nu_max!r}")
+    if _BESSEL_FIRST_ZERO_TABLE is not None and _BESSEL_FIRST_ZERO_SUMMARY["nu_max"] >= nu_max:
+        return _BESSEL_FIRST_ZERO_TABLE, _BESSEL_FIRST_ZERO_SUMMARY
+
+    old_dps = ctx.dps
+    ctx.dps = max(old_dps, 120)
+    try:
+        pi_a = arb.pi()
+        table = {}
+        a0, b0 = _bracket_single_bessel_zero_arb(0)
+        for idx_c in range(8):
+            x0 = arb(idx_c) / arb(8)
+            x1 = arb(idx_c + 1) / arb(8)
+            require_cond(bool(x0.union(x1).bessel_j(arb(0)) > 0), f"J_0 positivity failed on [0,1] cell {idx_c}")
+        for idx_c in range(16):
+            x0 = arb(1) + (a0 - arb(1)) * arb(idx_c) / arb(16)
+            x1 = arb(1) + (a0 - arb(1)) * arb(idx_c + 1) / arb(16)
+            require_cond(bool(x0.union(x1).bessel_j(arb(1)) > 0), f"J_1 positivity (-J_0' > 0) failed on [1,a_0] cell {idx_c}")
+        table[0] = a0.union(b0)
+        prev_a, prev_b = a0, b0
+        max_diff_a = arb(0)
+        min_m_excess_a = None
+        for nu in range(1, nu_max + 1):
+            a_nu, b_nu = _bracket_single_bessel_zero_arb(nu)
+            require_cond(bool(prev_b < a_nu), f"Monotonicity failed at nu={nu}: b_{nu-1} >= a_{nu}")
+            diff_a = b_nu - prev_a
+            require_cond(bool(diff_a < pi_a), f"Wirtinger gap failed at nu={nu}: b_{nu}-a_{nu-1}={diff_a} >= pi")
+            require_cond(bool(a_nu > arb(nu)), f"Lower bound j_{{{nu},1}} > {nu} failed")
+            # For every canonical m = 3, 6, ..., 126, nu = m - 1 satisfies j_{m-1, 1} > m directly!
+            if (nu + 1) % 3 == 0:
+                m_val = nu + 1
+                excess_a = a_nu - arb(m_val)
+                require_cond(bool(excess_a > 0), f"Lower bound j_{{{nu},1}} > {m_val} failed")
+                if min_m_excess_a is None or bool(excess_a.lower() < min_m_excess_a.lower()):
+                    min_m_excess_a = excess_a
+            if bool(diff_a.upper() > max_diff_a.upper()):
+                max_diff_a = diff_a
+            table[nu] = a_nu.union(b_nu)
+            prev_a, prev_b = a_nu, b_nu
+
+        summary = {
+            "nu_max": int(nu_max),
+            "orders_verified": int(nu_max + 1),
+            "max_consec_diff_hi": arb_to_f64_iv(max_diff_a)[1],
+            "wirtinger_pi_lo": arb_to_f64_iv(pi_a)[0],
+            "min_j_m_minus_1_minus_m_lo": arb_to_f64_iv(min_m_excess_a)[0] if min_m_excess_a is not None else 0.0,
+            "all_strictly_increasing": True,
+            "all_gap_lt_pi": True,
+            "all_gt_order": True,
+            "all_m_mult3_gt_m": (min_m_excess_a is not None),
+            "ORDINAL_FIRST_ZERO_PASS": True,
+        }
+        _BESSEL_FIRST_ZERO_TABLE = table
+        _BESSEL_FIRST_ZERO_SUMMARY = summary
+        return table, summary
+    finally:
+        ctx.dps = max(old_dps, 80)
+
+
 def compute_bessel_j_first_zero_arb(nu):
     """
-    Strict >=266-bit Arb IVT enclosure of the first positive zero j_{nu, 1} of J_nu(x).
-    Verified across all integer orders 0 <= nu <= 126 (all 43 orders required by the pipe CAP
-    pass; uses 120-digit working precision internally so J_nu is resolved cleanly through nu=126).
-    Note: the direct first-ordinal positivity proof (J_0 > 0 on [0, a] by Arb cell covering)
-    is specifically proved for nu == 0 so the enclosed root is unconditionally the FIRST
-    positive zero j_{0,1}.
+    Strict >=266-bit Arb enclosure of the provably FIRST positive zero j_{nu, 1} of J_nu(x)
+    for integer orders 0 <= nu <= 126, backed by certify_first_bessel_zeros_ordinal_arb(126).
     """
     require_cond(HAS_FLINT, "python-flint (Arb) is required")
     if not (isinstance(nu, int) and not isinstance(nu, bool) and 0 <= nu <= 126):
         raise ValueError(f"compute_bessel_j_first_zero_arb supports integer orders 0 <= nu <= 126, got {nu!r}")
-    old_dps = ctx.dps
-    ctx.dps = max(old_dps, 120)
-    try:
-        nu_a = arb(nu)
-        # Initial FP64 guess (asymptotically nu + 1.855757*nu^(1/3) + ...)
-        if nu == 0:
-            g = 2.4048255576957727
-        elif nu == 1:
-            g = 3.8317059702075125
-        else:
-            g = float(nu) + 1.8557571 * (float(nu) ** (1.0 / 3.0)) + 1.033150 * (float(nu) ** (-1.0 / 3.0))
-        # Newton polish in >=120-digit Arb: J_nu'(x) = 0.5*(J_{nu-1}(x) - J_{nu+1}(x))
-        x = arb(g)
-        for _ in range(12):
-            xm = arb(x.mid())
-            jv = xm.bessel_j(nu_a)
-            if nu == 0:
-                djv = -xm.bessel_j(arb(1))
-            else:
-                djv = (xm.bessel_j(arb(nu - 1)) - xm.bessel_j(arb(nu + 1))) * (arb(1) / arb(2))
-            x = xm - jv / djv
-        xm = arb(x.mid())
-        eps = arb(10) ** (-70)
-        a, b = xm - eps, xm + eps
-        fa, fb = a.bessel_j(nu_a), b.bessel_j(nu_a)
-        require_cond(bool(fa * fb < 0), f"IVT failed for j_{{{nu},1}}")
-        if nu == 0:
-            # Independently prove J_0(x) > 0 for all x in [0, a]:
-            #   (1) J_0 > 0 on [0, 1] by direct Arb interval covering (8 cells);
-            #   (2) J_0'(x) = -J_1(x) < 0 on [1, a] by Arb interval covering (16 cells, since j_{1,1} > 3.83 > a);
-            #   (3) J_0(a) > 0 > J_0(b), so J_0 is strictly positive on all of [0, a] and [a, b] encloses the FIRST positive zero j_{0,1}.
-            require_cond(bool(fa > 0) and bool(fb < 0), "j_{0,1} bracket must transition from positive to negative")
-            for idx_c in range(8):
-                x0 = arb(idx_c) / arb(8)
-                x1 = arb(idx_c + 1) / arb(8)
-                require_cond(bool(x0.union(x1).bessel_j(arb(0)) > 0), f"J_0 positivity failed on [0,1] cell {idx_c}")
-            for idx_c in range(16):
-                x0 = arb(1) + (a - arb(1)) * arb(idx_c) / arb(16)
-                x1 = arb(1) + (a - arb(1)) * arb(idx_c + 1) / arb(16)
-                require_cond(bool(x0.union(x1).bessel_j(arb(1)) > 0), f"J_1 positivity (-J_0' > 0) failed on [1,a] cell {idx_c}")
-        return a.union(b)
-    finally:
-        ctx.dps = max(old_dps, 80)
+    table, _ = certify_first_bessel_zeros_ordinal_arb(126)
+    return table[nu]
 
 
 def compute_cylindrical_C4_sq_arb(alpha_num=39, alpha_den=16, N_sub=4096):
@@ -586,15 +668,28 @@ def compute_cylindrical_C4_sq_arb(alpha_num=39, alpha_den=16, N_sub=4096):
     return c4_sq, j01
 
 
-def build_gauss_legendre_arb(N_q):
+def build_gauss_legendre_arb(N_q, initial_guesses=None):
     """
-    Exact 266-bit Arb Gauss-Legendre nodes x_q in (-1, 1) and weights w_q (sum = 2)
-    via Newton-polishing + rigorous IVT bracketing of P_{N_q}(x) = 0!
+    Exact >=266-bit Arb Gauss-Legendre nodes x_q in (-1, 1) and weights w_q (sum = 2)
+    via Newton-polishing + rigorous IVT bracketing + completeness certification:
+      1. Sign change P_{N_q}(a_i) * P_{N_q}(b_i) < 0 on every ball [a_i, b_i],
+      2. Strict interior containment -1 < [a_i, b_i] < 1,
+      3. Derivative P'_{N_q}([a_i, b_i]) excludes zero (simple root) & finite positive weight w_i > 0,
+      4. Strict Arb interval disjointness [a_{i-1}, b_{i-1}] < [a_i, b_i] for all i = 1..N_q-1
+         (proving all N_q roots of degree-N_q P_{N_q} are strictly distinct and complete,
+         independent of the untrusted initial guesses),
+      5. Diagnostic weight-sum enclosure 2 in sum_i w_i.
     """
     require_cond(HAS_FLINT, "python-flint (Arb) is required")
+    N_q = int(N_q)
+    require_cond(N_q >= 1, f"Invalid Gauss-Legendre order N_q={N_q}")
     old_dps = ctx.dps
     ctx.dps = max(old_dps, 240 if N_q > 130 else 180)
-    x_np, _ = np.polynomial.legendre.leggauss(N_q)
+    if initial_guesses is None:
+        x_np, _ = np.polynomial.legendre.leggauss(N_q)
+    else:
+        x_np = np.asarray(initial_guesses, dtype=np.float64)
+        require_cond(x_np.ndim == 1 and len(x_np) == N_q and bool(np.all(np.isfinite(x_np))), "Invalid initial_guesses for Gauss-Legendre")
 
     def leg_P_dP(n, x):
         p0 = arb(1)
@@ -615,6 +710,7 @@ def build_gauss_legendre_arb(N_q):
             for _ in range(10):
                 xm = arb(xi.mid())
                 p, dp = leg_P_dP(N_q, xm)
+                require_cond(not dp.contains(arb(0)), f"Gauss-Legendre Newton zero derivative at i={i}")
                 xi = xm - p / dp
             xm = arb(xi.mid())
             a, b = xm - eps, xm + eps
@@ -622,10 +718,23 @@ def build_gauss_legendre_arb(N_q):
             pb, _ = leg_P_dP(N_q, b)
             require_cond(bool(pa * pb < 0), f"Gauss-Legendre IVT failed at i={i}")
             xb = a.union(b)
+            require_cond(bool(xb > arb(-1)) and bool(xb < arb(1)), f"Gauss-Legendre root not strictly in (-1, 1) at i={i}")
             _, dpb = leg_P_dP(N_q, xb)
+            require_cond(dpb.is_finite() and not dpb.contains(arb(0)), f"Gauss-Legendre derivative contains zero at i={i}")
             wb = arb(2) / ((arb(1) - xb * xb) * dpb * dpb)
+            require_cond(wb.is_finite() and bool(wb > arb(0)), f"Gauss-Legendre weight not strictly positive/finite at i={i}")
             x_arb.append(xb)
             w_arb.append(wb)
+        # Verify strict Arb interval disjointness & ascending order -> completeness of all N_q roots!
+        for i in range(1, N_q):
+            require_cond(
+                bool(x_arb[i - 1] < x_arb[i]),
+                f"Gauss-Legendre root completeness failed: intervals not strictly disjoint/ordered at i={i}",
+            )
+        w_sum = arb(0)
+        for wb in w_arb:
+            w_sum = w_sum + wb
+        require_cond(w_sum.contains(arb(2)), f"Gauss-Legendre weight sum {w_sum} fails to enclose 2")
     finally:
         ctx.dps = max(old_dps, 80)
     return x_arb, w_arb
@@ -1555,9 +1664,61 @@ def certify_residual_orbit_arb_witness(
         cq_im = np.ascontiguousarray((c_full[nw:].imag if k > 0 else np.zeros(nq)) if has_q else np.zeros(0), dtype=np.float64)
         witness = {"cw_re": cw_re, "cw_im": cw_im, "cq_re": cq_re, "cq_im": cq_im, "N_tr": int(N_tr_eff)}
     else:
-        cw_re, cw_im = witness["cw_re"], witness["cw_im"]
-        cq_re, cq_im = witness["cq_re"], witness["cq_im"]
+        require_cond(isinstance(witness, dict), "witness must be a dict", ValueError)
+        for wk in ("cw_re", "cw_im", "cq_re", "cq_im"):
+            require_cond(wk in witness, f"witness missing key {wk!r}", ValueError)
+        cw_re = np.asarray(witness["cw_re"], dtype=np.float64)
+        cw_im = np.asarray(witness["cw_im"], dtype=np.float64)
+        cq_re = np.asarray(witness["cq_re"], dtype=np.float64)
+        cq_im = np.asarray(witness["cq_im"], dtype=np.float64)
+        require_cond(
+            cw_re.ndim == 1 and cw_im.ndim == 1 and len(cw_re) == len(cw_im) and len(cw_re) >= 1,
+            f"witness velocity coefficient shape mismatch: {cw_re.shape} vs {cw_im.shape}",
+            ValueError,
+        )
+        require_cond(
+            cq_re.ndim == 1 and cq_im.ndim == 1 and len(cq_re) == len(cq_im),
+            f"witness pressure coefficient shape mismatch: {cq_re.shape} vs {cq_im.shape}",
+            ValueError,
+        )
+        require_cond(
+            bool(np.all(np.isfinite(cw_re))) and bool(np.all(np.isfinite(cw_im)))
+            and bool(np.all(np.isfinite(cq_re))) and bool(np.all(np.isfinite(cq_im))),
+            "Non-finite coefficient in supplied residual witness",
+            ValueError,
+        )
+        if not has_q:
+            require_cond(len(cq_re) == 0, f"Sector (m={m}, k={k}) forbids pressure witness terms (got {len(cq_re)})", ValueError)
+        if k == 0:
+            require_cond(
+                bool(np.all(cw_im == 0.0)) and bool(np.all(cq_im == 0.0)),
+                f"Sector (m={m}, k=0) requires purely real witness coefficients",
+                ValueError,
+            )
         nq = len(cq_re)
+
+    # Mandatory Gauss-Legendre exactness degree guard on BOTH generated and supplied witnesses:
+    # For parity-definite radial polynomials of degree deg_r in r, squared integrands have
+    # degree deg_r in s = r^2, which is integrated exactly by Nq-point GL iff deg_r <= 2*Nq - 1.
+    nb_w = len(cw_re)
+    if m == 0:
+        N_r_w = nb_w
+        deg_r_w = 2 * N_r_w if (k == 0) else (2 * N_r_w + 1 if (s_ref < 0) else 2 * N_r_w + 2)
+    else:
+        if k == 0:
+            require_cond(nb_w % 2 == 0, f"m={m}, k=0 requires even velocity witness length, got {nb_w}", ValueError)
+            N_r_w = nb_w // 2
+            deg_r_w = m + 2 * N_r_w + 1
+        else:
+            N_r_w = (nb_w + 1) // 2
+            deg_r_w = m + 2 * N_r_w + 1
+    deg_r_q = (m + 2 * nq - 1) if nq > 0 else 0
+    max_gl_deg = 2 * Nq - 1
+    require_cond(
+        deg_r_w <= max_gl_deg and deg_r_q <= max_gl_deg,
+        f"Residual witness degree exceeds GL-{Nq} exactness ceiling {max_gl_deg}: deg_r_w={deg_r_w}, deg_r_q={deg_r_q}",
+        ValueError,
+    )
 
     r2_a = [(xq + arb(1)) * half for xq in x_gl_a]
     r_a = [r2q.sqrt() for r2q in r2_a]
@@ -1567,8 +1728,6 @@ def certify_residual_orbit_arb_witness(
     if not hasattr(certify_residual_orbit_arb_witness, "_jac_cache"):
         certify_residual_orbit_arb_witness._jac_cache = {}
     b_jac = max(0, m - 1)
-    nb_w = len(cw_re)
-    N_r_w = nb_w if (m == 0) else (nb_w // 2 if k == 0 else (nb_w + 1) // 2)
     need_nx = max(N_r_w + 2, nq + 2, 2)
     jkey = (Nq, b_jac)
     cached_m = certify_residual_orbit_arb_witness._jac_cache.get(jkey)
@@ -1637,11 +1796,17 @@ def certify_residual_orbit_arb_witness(
         r_L2_sq = r_L2_sq + wq * (half * (abs2_p + abs2_m) + abs2_z)
 
     def safe_sqrt_ub(v):
-        # Guaranteed strictly positive upper-bound sqrt (u = v.upper() > 0 is a tight positive point ball!)
+        # Fail closed on non-finite, negative, or indeterminate Arb balls (never map NaN/indeterminate to 0!)
+        require_cond(v.is_finite(), f"Non-finite Arb ball in safe_sqrt_ub: {v}", ValueError)
         u = v.upper()
-        if not bool(u > 0):
+        require_cond(u.is_finite(), f"Non-finite Arb upper bound in safe_sqrt_ub: {v}", ValueError)
+        if bool(u < 0):
+            raise ValueError(f"Negative upper bound in safe_sqrt_ub: {v}")
+        if bool(u == 0):
             return arb(0)
-        return u.sqrt()
+        if bool(u > 0):
+            return u.sqrt()
+        raise ValueError(f"Indeterminate upper bound in safe_sqrt_ub: {v}")
 
     w_V_sq = M_orb_a * w_V_sq
     w_L2 = safe_sqrt_ub(M_orb_a * w_L2_sq)
@@ -1652,13 +1817,15 @@ def certify_residual_orbit_arb_witness(
     tot_def = def_L2 + rad_L2
     E_up_a = arb(2) * ip_mid - w_V_sq + arb(2) * rad_L2 * w_L2 + (tot_def * tot_def) / lam_lb_a
     E_poinc_a = M_orb_a * r_L2_sq / lam_lb_a
+    require_cond(E_poinc_a.is_finite() and not bool(E_poinc_a.upper() < 0), f"Invalid Poincare energy bound: {E_poinc_a}", ValueError)
+    require_cond(E_up_a.is_finite(), f"Non-finite complementary energy bound: {E_up_a}", ValueError)
+    require_cond(not bool(E_up_a.upper() < 0), f"Impossible negative complementary energy upper bound: {E_up_a}", ValueError)
     e_p_hi = arb_to_f64_iv(E_poinc_a)[1]
-    if math.isfinite(float(E_up_a.mid())) and math.isfinite(float(E_up_a.rad())):
-        e_u_hi = arb_to_f64_iv(E_up_a)[1]
-        E_hi = min(e_u_hi, e_p_hi)
-    else:
-        E_hi = e_p_hi
-    return max(0.0, E_hi), witness
+    e_u_hi = arb_to_f64_iv(E_up_a)[1]
+    require_cond(math.isfinite(e_p_hi) and math.isfinite(e_u_hi) and e_u_hi >= 0.0 and e_p_hi >= 0.0,
+                 f"Invalid f64 energy upper bounds: e_u_hi={e_u_hi}, e_p_hi={e_p_hi}", ValueError)
+    E_hi = min(e_u_hi, e_p_hi)
+    return E_hi, witness
 
 
 def build_jacobi_arb_mat_cache(x_gl_a, max_b_nr):

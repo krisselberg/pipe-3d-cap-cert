@@ -1,0 +1,72 @@
+{
+  "proof_mode": "100pct_open_cpu_x86_64",
+  "python_optimize_level": 2,
+  "baseline_synthetic": false,
+  "required_controls_count": 4,
+  "total_controls": 4,
+  "passed_controls": 4,
+  "controls": [
+    {
+      "id": 1,
+      "name": "ftz_daz_1_rejected",
+      "rejected": true,
+      "ftz_return_codes": {
+        "rump_env": -2,
+        "rs_env": -2,
+        "dgemm": -2,
+        "residual": -2,
+        "strain": -2
+      },
+      "restored_return_codes": {
+        "rump_env": 0,
+        "rs_env": 0,
+        "dgemm": 0,
+        "residual": 0,
+        "strain": 0
+      },
+      "PASS": true
+    },
+    {
+      "id": 2,
+      "name": "gamma_half_n_rejected",
+      "rejected": true,
+      "clean_dgemm_violations": 0,
+      "half_gamma_dgemm_violations": 80,
+      "closure_reject_returncode": 1,
+      "PASS": true
+    },
+    {
+      "id": 3,
+      "name": "mutated_u_bar_rejected",
+      "rejected": true,
+      "perturbation": 1e-05,
+      "mutated_res_Vstar_hi": 0.35529141616612175,
+      "mutated_Y0_hi": 170.57186310980478,
+      "mutated_disc": -680971500.7343943,
+      "closure_raw_reject_rc": 1,
+      "closure_cert_reject_rc": 1,
+      "PASS": true
+    },
+    {
+      "id": 4,
+      "name": "mutated_mu_col_and_raw_norms_rejected",
+      "rejected": true,
+      "clean_lam_lo": 0.49994999999999906,
+      "inflated_shift": 0.55,
+      "cholesky_non_pd_rejected": true,
+      "residual_reject_eps": 2.495996794869743,
+      "closure_mu_col_reject_rc": 1,
+      "closure_q3_minor_reject_rc": 1,
+      "closure_forged_u01_reject_rc": 1,
+      "closure_forged_rem_reject_rc": 1,
+      "degree_overflow_gl176_rejected": true,
+      "gl128_duplicate_start_rejected": true,
+      "gl_all_orders_128_129_176_rejected": true,
+      "residual_witness_guards_ok": true,
+      "cert_mode_diff_provenance_ok": true,
+      "PASS": true
+    }
+  ],
+  "PASS": true,
+  "ALL_PASS": true
+}

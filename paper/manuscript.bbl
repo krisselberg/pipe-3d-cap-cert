@@ -16,6 +16,12 @@ Matthieu Cadiot.
 \newblock The {Navier--Stokes} equations are chaotic.
 \newblock arXiv:2612.09214, 2026.
 
+\bibitem{CadiotIonescuJiaPalasek2026}
+Matthieu Cadiot, Alexandru Ionescu, Hao Jia, and Stan Palasek.
+\newblock On the non-uniqueness of solutions of the axi-symmetric swirl-free
+  {Navier--Stokes} equations, {II}.
+\newblock arXiv:2611.27984, 2026.
+
 \bibitem{CadiotLessard2026}
 Matthieu Cadiot and Jean-Philippe Lessard.
 \newblock Recent advances about the rigorous integration of parabolic {PDE}s
@@ -46,6 +52,11 @@ Bruno Eckhardt, Tobias~M. Schneider, Bj{\"o}rn Hof, and Jerry Westerweel.
 \newblock Turbulence transition in pipe flow.
 \newblock {\em Annual Review of Fluid Mechanics}, 39:447--468, 2007.
 
+\bibitem{EngelKuehndeRijk2022}
+Maximilian Engel, Christian Kuehn, and Bj{\"o}rn de~Rijk.
+\newblock A traveling wave bifurcation analysis of turbulent pipe flow.
+\newblock {\em Nonlinearity}, 35(11):5903--5937, 2022.
+
 \bibitem{FaisstEckhardt2003}
 Holger Faisst and Bruno Eckhardt.
 \newblock Traveling waves in pipe flow.
@@ -71,17 +82,36 @@ Bj{\"o}rn Hof, Casimir W.~H. van Doorne, Jerry Westerweel, Frans T.~M.
 \newblock {IEEE} standard for floating-point arithmetic.
 \newblock IEEE Std 754-2019 (Revision of IEEE 754-2008), 2019.
 
+\bibitem{JeannerodRump2013}
+Claude-Pierre Jeannerod and Siegfried~M. Rump.
+\newblock Improved error bounds for inner products in floating-point
+  arithmetic.
+\newblock {\em SIAM Journal on Matrix Analysis and Applications},
+  34(2):338--344, 2013.
+
 \bibitem{Johansson2017}
 Fredrik Johansson.
 \newblock Arb: Efficient arbitrary-precision midpoint-radius interval
   arithmetic.
 \newblock {\em IEEE Transactions on Computers}, 66(8):1281--1292, 2017.
 
+\bibitem{KageiNishida2019}
+Yoshiyuki Kagei and Takaaki Nishida.
+\newblock Traveling waves bifurcating from plane {Poiseuille} flow of the
+  compressible {Navier--Stokes} equation.
+\newblock {\em Archive for Rational Mechanics and Analysis}, 231(1):1--44,
+  2019.
+
 \bibitem{Kerswell2005}
 Richard~R. Kerswell.
 \newblock Recent progress in understanding the transition to turbulence in a
   pipe.
 \newblock {\em Nonlinearity}, 18(6):R17--R44, 2005.
+
+\bibitem{LiWangZhang2026}
+Hui Li, Yuxi Wang, and Zhifei Zhang.
+\newblock Neutral curves and traveling waves in plane {Poiseuille} flow.
+\newblock arXiv:2607.21265, 2026.
 
 \bibitem{LiuNakaoOishi2022}
 Xuefeng Liu, Mitsuhiro~T. Nakao, and Shin'ichi Oishi.
@@ -108,6 +138,13 @@ Mitsuhiro~T. Nakao, Michael Plum, and Yoshitaka Watanabe.
   Computational Mathematics}.
 \newblock Springer, Singapore, 2019.
 
+\bibitem{DLMF}
+Frank W.~J. Olver, Adri~B. Olde~Daalhuis, Daniel~W. Lozier, Barry~I. Schneider,
+  Ronald~F. Boisvert, Charles~W. Clark, Bruce~R. Miller, Bonita~V. Saunders,
+  Howard~S. Cohl, and Marjorie~A. McClain.
+\newblock {NIST} digital library of mathematical functions.
+\newblock \url{https://dlmf.nist.gov/10.21}, 2025.
+
 \bibitem{PringleDuguetKerswell2009}
 Chris C.~T. Pringle, Yohann Duguet, and Richard~R. Kerswell.
 \newblock Highly symmetric travelling waves in pipe flow.
@@ -128,17 +165,39 @@ Osborne Reynolds.
 \newblock {\em Philosophical Transactions of the Royal Society of London},
   174:935--982, 1883.
 
+\bibitem{Rump2006}
+Siegfried~M. Rump.
+\newblock Verification of positive definiteness.
+\newblock {\em BIT Numerical Mathematics}, 46(2):433--452, 2006.
+
 \bibitem{Rump2010}
 Siegfried~M. Rump.
 \newblock Verification methods: Rigorous results using floating-point
   arithmetic.
 \newblock {\em Acta Numerica}, 19:287--449, 2010.
 
+\bibitem{Salmond2026}
+Pete Salmond.
+\newblock Computer-assisted proofs of nontrivial steady states of {Waleffe}
+  flow at {$\mathrm{Re} = 250$} and {$\mathrm{Re} = 224$}.
+\newblock Preprint, version 3, \url{https://github.com/psalmond/rigorous-ecs},
+  2026.
+
+\bibitem{ShaWangXie2026}
+Kaijian Sha, Yun Wang, and Chunjing Xie.
+\newblock Rigidity of {Hagen--Poiseuille} flows in a straight pipe.
+\newblock arXiv:2612.01767, 2026.
+
 \bibitem{Temam2001}
 Roger Temam.
 \newblock {\em {Navier--Stokes} Equations: Theory and Numerical Analysis}.
 \newblock AMS Chelsea Publishing, American Mathematical Society, Providence,
   RI, 2001.
+
+\bibitem{FLINT}
+{The FLINT team}.
+\newblock {FLINT}: Fast library for number theory.
+\newblock \url{https://flintlib.org/}, 2025.
 
 \bibitem{Trefethen2019}
 Lloyd~N. Trefethen.
@@ -168,6 +227,28 @@ Lindsey Johanna~Wilhelmina van~der Aalst.
 Fabian Waleffe.
 \newblock Three-dimensional coherent states in plane shear flows.
 \newblock {\em Physical Review Letters}, 81(19):4140--4143, 1998.
+
+\bibitem{WaltersBassom2026}
+Stephen~J. Walters and Andrew~P. Bassom.
+\newblock The critical {Reynolds} number of plane {Poiseuille} flow: existence,
+  rigorous enclosure, and spectral stability below it.
+\newblock arXiv:2612.03003, 2026.
+
+\bibitem{OpenBLAS}
+Qian Wang, Xianyi Zhang, Yunquan Zhang, and Qing Yi.
+\newblock {AUGEM}: Automatically generate high performance dense linear algebra
+  kernels on x86 {CPU}s.
+\newblock In {\em Proceedings of the International Conference on High
+  Performance Computing, Networking, Storage and Analysis (SC '13)}, pages
+  1--12, 2013.
+\newblock Reference Linux verification uses OpenBLAS~v0.3.26,
+  \url{https://github.com/OpenMathLib/OpenBLAS/releases/tag/v0.3.26}.
+
+\bibitem{WangXie2022}
+Yun Wang and Chunjing Xie.
+\newblock Uniform structural stability of {Hagen--Poiseuille} flows in a pipe.
+\newblock {\em Communications in Mathematical Physics}, 393(3):1347--1410,
+  2022.
 
 \bibitem{WatanabePlumNakao2009}
 Yoshitaka Watanabe, Michael Plum, and Mitsuhiro~T. Nakao.

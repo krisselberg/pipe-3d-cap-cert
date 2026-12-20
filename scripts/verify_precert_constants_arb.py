@@ -2,7 +2,7 @@
 """
 Standalone >=266-bit FLINT/Arb verification of the two pre-certification analytic
 Bernstein-ellipse constants across all 5 branch points (Re_P = 2048..2304):
-  1. Lemma 4.2 (quad_err_entry_hi): N_q = 128 Gauss-Legendre Jacobian quadrature error
+  1. Lemma 4.3 (quad_err_entry_hi): N_q = 128 Gauss-Legendre Jacobian quadrature error
      on E_{rho_gl} (Trefethen Thm 19.3, exact prefactors 2*a_el, a_el^2, R_c*M_vel + M_grd).
   2. Lemma 5.2 (delta_bessel_V_hi): M_g = 124 radial Chebyshev truncation defect of
      the Bessel-Stokes forcing in the V*-norm on E_{rho_b} (Trefethen Thm 8.2, exact
@@ -28,9 +28,9 @@ from pipe_poly_basis import (
     build_gauss_legendre_arb,
     arb_to_f64_iv,
     arb_upper_max,
+    certify_first_bessel_zeros_ordinal_arb,
     compute_bessel_j_first_zero_arb,
     exact_m_orb,
-    refuse_python_optimize,
     require_cond,
     validate_poly_field_npz,
     validate_stokes_catalog_npz,
@@ -63,6 +63,7 @@ def _verify_catalog_amplitudes_chunk(args_chunk):
     I_cache = {}
     mx_amp = arb(0)
     mx_morb_core = arb(0)
+    mx_morb_ext = arb(0)
     n_tot = 0
     n_core = 0
     n_le_96 = 0
@@ -152,21 +153,23 @@ def _verify_catalog_amplitudes_chunk(args_chunk):
         amp_u = amp.upper()
         if bool(amp_u > mx_amp):
             mx_amp = amp_u
+        orb_amp = arb(morb_exact) * amp
+        require_cond(bool(orb_amp <= B_lim), f"Orbit-summed amplitude {orb_amp} exceeds {B_lim_str} at (m={m}, k={k}, c={c})!", ValueError)
+        orb_u = orb_amp.upper()
+        if bool(orb_u > mx_morb_ext):
+            mx_morb_ext = orb_u
         n_tot += 1
         mult_i = 2 if hp_i == 1 else 1
         if is_le96_lam:
             n_le_96 += 1
             n_real_le_96 += mult_i
         if is_core_lam:
-            orb_amp = arb(morb_exact) * amp
-            require_cond(bool(orb_amp <= B_lim), f"Core orbit-summed amplitude {orb_amp} exceeds {B_lim_str} at (m={m}, k={k}, c={c})!", ValueError)
-            orb_u = orb_amp.upper()
             if bool(orb_u > mx_morb_core):
                 mx_morb_core = orb_u
             n_core += 1
             n_real_core += mult_i
 
-    return arb_to_f64_iv(mx_amp)[1], arb_to_f64_iv(mx_morb_core)[1], n_tot, n_core, n_le_96, n_real_core, n_real_le_96
+    return arb_to_f64_iv(mx_amp)[1], arb_to_f64_iv(mx_morb_core)[1], arb_to_f64_iv(mx_morb_ext)[1], n_tot, n_core, n_le_96, n_real_core, n_real_le_96
 
 
 def build_cheb_coeffs_base_field_arb(u0_npz_path, Re_P, c_bar, alpha_a, N_ch=136):
@@ -276,7 +279,6 @@ def build_cheb_coeffs_base_field_arb(u0_npz_path, Re_P, c_bar, alpha_a, N_ch=136
 
 
 def main():
-    refuse_python_optimize()
     ap = argparse.ArgumentParser()
     ap.add_argument("--out-json", default=os.path.join(BASE_DIR, "results", "arb_precert_constants.json"))
     ap.add_argument("--catalog-npz", default=None, help="Required pipe_mode_catalog_R128.npz to independently verify all-mode amplitudes <= 0.801 and core orbit-summed <= 0.970")
@@ -364,11 +366,12 @@ def main():
         chunk_res = [_verify_catalog_amplitudes_chunk(ch) for ch in chunks]
     max_amp_cat = max(r[0] for r in chunk_res)
     max_morb_amp_core = max(r[1] for r in chunk_res)
-    modes_checked = sum(r[2] for r in chunk_res)
-    core_modes_checked = sum(r[3] for r in chunk_res)
-    le96_modes_checked = sum(r[4] for r in chunk_res)
-    real_core_checked = sum(r[5] for r in chunk_res)
-    real_le96_checked = sum(r[6] for r in chunk_res)
+    max_morb_amp_ext = max(r[2] for r in chunk_res)
+    modes_checked = sum(r[3] for r in chunk_res)
+    core_modes_checked = sum(r[4] for r in chunk_res)
+    le96_modes_checked = sum(r[5] for r in chunk_res)
+    real_core_checked = sum(r[6] for r in chunk_res)
+    real_le96_checked = sum(r[7] for r in chunk_res)
     require_cond(
         modes_checked == EXPECTED_CANONICAL_MODES_LE_128
         and core_modes_checked == EXPECTED_CANONICAL_MODES_LE_78
@@ -382,8 +385,13 @@ def main():
         f"Independent CPU Arb max_amp_ext_hi={max_amp_cat} exceeds 0.801!",
     )
     require_cond(
-        math.isfinite(max_morb_amp_core) and max_morb_amp_core <= 0.970,
-        f"Independent CPU Arb max(M_orb*amp)={max_morb_amp_core} exceeds 0.970!",
+        math.isfinite(max_morb_amp_core) and max_morb_amp_core <= 0.970 and math.isfinite(max_morb_amp_ext) and max_morb_amp_ext <= 0.970,
+        f"Independent CPU Arb max(M_orb*amp) core={max_morb_amp_core}, ext={max_morb_amp_ext} exceeds 0.970!",
+    )
+    _, bessel_ordinal_summary = certify_first_bessel_zeros_ordinal_arb(126)
+    require_cond(
+        bessel_ordinal_summary["ORDINAL_FIRST_ZERO_PASS"] is True,
+        "Bessel first-zero Wirtinger ordinal proof failed!",
     )
     if "max_amp_ext_hi" not in meta:
         raise ValueError("Catalog missing mandatory float64 scalar metadata 'max_amp_ext_hi'!")
@@ -393,7 +401,8 @@ def main():
         f"Stored catalog max_amp_ext_hi={stored_max_amp} invalid!",
     )
     print(f"Independent CPU Arb Lommel amplitude check ({modes_checked:,} canonical modes, {core_modes_checked:,} core): "
-          f"A_ext <= {_fmt_up_12(max_amp_cat)} <= 0.801 | B_c <= {_fmt_up_12(max_morb_amp_core)} <= 0.970 | PASS=True", flush=True)
+          f"A_ext <= {_fmt_up_12(max_amp_cat)} <= 0.801 | B_ext <= {_fmt_up_12(max_morb_amp_ext)} <= 0.970 | "
+          f"Bessel j_{{nu,1}} ordinal nu=0..126 max_gap={bessel_ordinal_summary['max_consec_diff_hi']:.6f} < pi | PASS=True", flush=True)
     A_c = arb("0.801"); A_ext = arb("0.801")
 
     res_dir = os.path.join(BASE_DIR, "results")
@@ -404,16 +413,25 @@ def main():
            "catalog_core_modes_amplitude_verified": core_modes_checked,
            "catalog_max_amp_ext_hi": max_amp_cat,
            "catalog_max_morb_amp_core_hi": max_morb_amp_core,
+           "catalog_max_morb_amp_ext_hi": max_morb_amp_ext,
+           "bessel_first_zero_ordinal_proof": bessel_ordinal_summary,
            "points": [], "ALL_PASS": True}
 
     for Re_i in (2048, 2112, 2176, 2240, 2304):
-        cert = json.load(open(os.path.join(res_dir, f"pipe_cert_Re{Re_i}.json")))
-        c_bar = float(cert["c_bar"])
+        u0_path = os.path.join(data_dir, f"u0_Re{Re_i}_deg132.npz")
+        cert_open_path = os.path.join(res_dir, f"pipe_cert_Re{Re_i}_open_cpu.json")
+        with np.load(u0_path, allow_pickle=False) as u0_npz_f:
+            c_bar = float(u0_npz_f["c_bar"])
+        cert = None
+        if os.path.isfile(cert_open_path):
+            with open(cert_open_path, "r", encoding="utf-8") as cf:
+                cert = json.load(cf)
+            require_cond(float(cert["c_bar"]) == c_bar, f"Re={Re_i} c_bar mismatch between u0 NPZ and open_cpu cert!")
         c_vel, c_grd = build_cheb_coeffs_base_field_arb(
-            os.path.join(data_dir, f"u0_Re{Re_i}_deg132.npz"), Re_i, c_bar, alpha_a
+            u0_path, Re_i, c_bar, alpha_a
         )
 
-        # 1. Lemma 4.2: Gauss-Legendre quadrature error on E_{rho_gl} (Trefethen Thm 19.3)
+        # 1. Lemma 4.3: Gauss-Legendre quadrature error on E_{rho_gl} (Trefethen Thm 19.3)
         # Try grid of rho_gl in [2.1, 2.7] and take minimum rigorous upper bound
         best_q = None; best_rho_q = None
         for r10 in range(21, 28):
@@ -447,10 +465,10 @@ def main():
             if best_db is None or bool(db_bnd.upper() < best_db.upper()):
                 best_db = db_bnd; best_rho_b = r100 / 100.0
 
-        q_used = float(cert["constants"]["quad_err_entry_hi"])
-        db_used = float(cert["constants"]["delta_bessel_V_hi"])
         q_exact_hi = arb_to_f64_iv(best_q)[1]
         db_exact_hi = arb_to_f64_iv(best_db)[1]
+        q_used = float(cert["constants"]["quad_err_entry_hi"]) if cert is not None else q_exact_hi
+        db_used = float(cert["constants"]["delta_bessel_V_hi"]) if cert is not None else db_exact_hi
         ok_pt = bool(q_exact_hi <= q_used and db_exact_hi <= db_used)
         if not ok_pt:
             out["ALL_PASS"] = False

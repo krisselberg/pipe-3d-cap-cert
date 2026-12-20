@@ -67,7 +67,6 @@ ROOT_DIR = os.path.dirname(THIS_DIR)
 sys.path.insert(0, os.path.join(ROOT_DIR, "src"))
 from pipe_poly_basis import (
     compute_bessel_j_first_zero_arb,
-    refuse_python_optimize,
     require_cond,
     validate_stokes_catalog_npz,
 )
@@ -400,7 +399,6 @@ def _worker_sector_completeness(task):
 
 
 def main():
-    refuse_python_optimize()
     ap = argparse.ArgumentParser()
     ap.add_argument("--catalog-npz", default=os.path.join(ROOT_DIR, "results", "pipe_mode_catalog_R128.npz"))
     ap.add_argument("--R-c", type=float, default=78.0)

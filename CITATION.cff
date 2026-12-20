@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use these verification certificates, CPU verifiers, or manuscript materials, please cite this work."
+message: "If you use this 100% open-source CPU verifier, locked proof certificates, or manuscript materials, please cite this work."
 title: "A Computer-Assisted Existence Proof of Three-Dimensional Traveling Waves in Circular Hagen-Poiseuille Pipe Flow"
 type: software
 authors:
@@ -10,8 +10,8 @@ authors:
     affiliation: "Independent Researcher"
 repository-code: "https://github.com/krisselberg/pipe-3d-cap-cert"
 url: "https://github.com/krisselberg/pipe-3d-cap-cert"
-version: "1.0.0"
-date-released: "2026-12-10"
+version: "2.0.0"
+date-released: "2026-12-17"
 license: "MIT"
 keywords:
   - "Navier-Stokes equations"
@@ -21,3 +21,4 @@ keywords:
   - "radii polynomial"
   - "FLINT Arb"
   - "validated numerics"
+  - "open-CPU verification"

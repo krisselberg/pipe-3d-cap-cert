@@ -1,0 +1,125 @@
+{
+  "gate": "G0_pipe_core_soundness_and_mutants",
+  "platform": "Linux-6.8.0-147-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "arb_prec_bits_std": 269,
+  "objdump_unguarded_fma": 0,
+  "objdump_decoded_insns": 26171,
+  "fma_positive_control_hits": 3,
+  "fma_positive_control_caught": true,
+  "fma_hits_sample": [],
+  "fma_pos_ctrl_sample": [
+    "4a1d:\tc4 e2 e1 99 05 62 b6 \tvfmadd132sd 0x1b662(%rip),%xmm3,%xmm0        # 20088 <_fini+0xfe8>",
+    "114a4:\tc4 e2 e9 99 c1       \tvfmadd132sd %xmm1,%xmm2,%xmm0",
+    "1d724:\tc4 e2 e9 99 c1       \tvfmadd132sd %xmm1,%xmm2,%xmm0"
+  ],
+  "ieee754_and_ftz": {
+    "mutant_codes": {
+      "clean": 0,
+      "ro": 1,
+      "env": 2,
+      "fma": 3,
+      "halfgamma": 4,
+      "omp_round": 5,
+      "abs_dgemm_ftz": 6,
+      "abs_dsyrk_ftz": 7
+    },
+    "mutant_codes_ok": true,
+    "ftz_env_rejected": true,
+    "ftz_dgemm_rejected": true,
+    "ftz_frob_rejected": true,
+    "restored_ok": true
+  },
+  "dgemm_and_subnormal": {
+    "cases": 10,
+    "entries": 2384,
+    "clean_viols": 0,
+    "subnormal_1e320_viols": 0,
+    "env_mutants_caught": 10,
+    "env_mutants_total": 10,
+    "ro_mutants_caught": 2,
+    "ro_mutants_total": 2,
+    "halfgamma_mutants_caught": 2,
+    "halfgamma_mutants_total": 2
+  },
+  "production_blas_and_omp": {
+    "blas_provenance": {
+      "openblas_config": "OpenBLAS 0.3.26 NO_LAPACKE DYNAMIC_ARCH NO_AFFINITY Zen MAX_THREADS=64",
+      "openblas_corename": "Zen",
+      "openblas_parallel": 1,
+      "proof_blas_threads": 1,
+      "omp_max_threads": 4,
+      "blas_execution_model": "single_threaded_openblas_inside_checked_openmp_tiles",
+      "core_so_name": "libpipe_rump_core.so",
+      "core_so_sha256": "04cdea9f5f68cc295adbac8e5131a2a8cb41123b2ed0eaace062f7805815d23d",
+      "compiler_version": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+      "openblas_so_name": "libopenblasp-r0.3.26.so",
+      "openblas_so_sha256": "bfc7492adbf84a8f567720a9e1fae2afc18f3d817da233e7f4d453683485308e"
+    },
+    "single_thread_blas_ok": true,
+    "dgemm_modes_checked": 4,
+    "dgemm_subnormal_input_ok": true,
+    "dsyrk_orientations_checked": 2,
+    "dsyrk_subnormal_input_ok": true,
+    "dsyrk_diag_mutant_caught": true,
+    "abs_product_exact_enclosure_ok": true,
+    "abs_dsyrk_clean_enclosed": 4,
+    "abs_dgemm_clean_enclosed": 4,
+    "abs_dsyrk_ftz_mutant_enclosed": 0,
+    "abs_dgemm_ftz_mutant_enclosed": 0,
+    "abs_dsyrk_ftz_mutant_caught": true,
+    "abs_dgemm_ftz_mutant_caught": true,
+    "omp_large_clean_viols": 0,
+    "omp_large_frob_ok": true,
+    "omp_worker_skip_mutant_viols": 144,
+    "omp_worker_skip_mutant_caught": true
+  },
+  "blas_provenance": {
+    "openblas_config": "OpenBLAS 0.3.26 NO_LAPACKE DYNAMIC_ARCH NO_AFFINITY Zen MAX_THREADS=64",
+    "openblas_corename": "Zen",
+    "openblas_parallel": 1,
+    "proof_blas_threads": 1,
+    "omp_max_threads": 4,
+    "blas_execution_model": "single_threaded_openblas_inside_checked_openmp_tiles",
+    "core_so_name": "libpipe_rump_core.so",
+    "core_so_sha256": "04cdea9f5f68cc295adbac8e5131a2a8cb41123b2ed0eaace062f7805815d23d",
+    "compiler_version": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "openblas_so_name": "libopenblasp-r0.3.26.so",
+    "openblas_so_sha256": "bfc7492adbf84a8f567720a9e1fae2afc18f3d817da233e7f4d453683485308e"
+  },
+  "cholesky_spec_gram_svd": {
+    "clean_viols": 0,
+    "neg_ctrl_caught": 4,
+    "neg_ctrl_total": 4,
+    "nonsym_rejected": true,
+    "env_gram_caught": true,
+    "ro_frob_caught": true
+  },
+  "helpers_and_capture": {
+    "clean_viols": 0,
+    "ro_mutants_caught": 3,
+    "ro_mutants_total": 3,
+    "env_mutants_caught": 1,
+    "env_mutants_total": 1,
+    "neg_sqrt_rejected": true,
+    "nan_dgemm_rejected": true
+  },
+  "pipe_jac_assembly": {
+    "entries_checked": 421,
+    "clean_viols": 0,
+    "ro_mutants_caught": 1,
+    "ro_mutants_total": 1,
+    "env_mutants_caught": 4,
+    "env_mutants_total": 4
+  },
+  "pipe_fartail_sector": {
+    "clean_viols": 0,
+    "ro_mutants_caught": 3,
+    "ro_mutants_total": 3,
+    "env_mutants_caught": 6,
+    "env_mutants_total": 6,
+    "contradiction_rejected": true
+  },
+  "elapsed_s": 1.0538346664980054,
+  "G0_PASS": true
+}
