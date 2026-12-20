@@ -334,7 +334,7 @@ def generate_tables(out_dir, bundle):
 
     # Table 1: Five Certified Isolated 3D Traveling-Wave Points Summary
     t1 = [
-        "\\begin{table}[t]",
+        "\\begin{table}[p]",
         "\\centering",
         f"\\caption{{Validated three-dimensional circular Hagen--Poiseuille pipe traveling waves in $\\VG$ ($\\mathcal{{G}} = \\langle R_3, \\mathcal{{S}}\\rangle \\cong D_3$, $\\alpha = 39/16$, $\\gamma_c = 1/2$, four-shell decomposition $R_c = 78$, $R_N = 96$, $R_{{\\mathrm{{ext}}}} = 128$, ${fmt_int_tex(n_tot_sh)}$ discrete modes plus continuous far tail $R > 128$). Every bound is computed directly from the supplied polynomial seeds and mode catalog without cached intermediates (Section~\\ref{{sec:open_cpu_ver}}) and rounded strictly outward. The bulk Reynolds number $\\ReNum_m$ and normalized speed $c^*/U_{{\\mathrm{{bulk}}}}$ are rounded point estimates from certified intervals; $Y_0$ is rounded outward from the full-precision product $K_0\\|F\\|_{{V^*}}$ (and may therefore lie slightly below the product of the separately rounded displayed factors); $\\Delta$ is lower-bounded directly from full-precision $(Y_0, Z_1, Z_2)$; each displayed $r^*$ is rounded upward to five significant digits so $(Z_1, Z_2, r^*, Z_1 + Z_2 r^*)$ satisfy $p_{{\\mathrm{{disp}}}}(r^*) < 0$ and $Z_1 + Z_2 r^* < 1$ jointly; $r_+$ is the downward-rounded four-decimal per-point interior uniqueness radius satisfying $p(r_+) < 0$; and $c^*$ enclosures are $7$-decimal outward-rounded.}}",
         "\\label{tab:branch_summary}",
@@ -393,7 +393,7 @@ def generate_tables(out_dir, bundle):
 
     # Table 2: Complete 5-Re_P Open-CPU Four-Shell, Strain, Collar-Identity & Far-Tail Bounds
     t2 = [
-        "\\begin{table}[t]",
+        "\\begin{table}[p]",
         "\\centering",
         f"\\caption{{Four-shell cylindrical Bessel--Stokes decomposition ($n_c = {fmt_int_tex(n_c)}$, $n_{{\\mathrm{{col}}}} = {fmt_int_tex(n_col)}$, $n_{{\\mathrm{{ext}}}} = {fmt_int_tex(n_ext)}$, verified rank-$K_{{\\mathrm{{SVD}}}} = {pts[0]['K_svd']}$ low-rank split, adaptive Region-B trial degree $N_{{\\mathrm{{tr}}}}(m) =\\allowbreak \\max(48,\\allowbreak \\min(80,\\allowbreak \\lfloor(168-m)/2\\rfloor))$), six-fold $D_3$ orbit-reduced strain coercivity ($134{{,}}250{{,}}496$ indexed cylindrical sample orbits covering $805{{,}}502{{,}}976$ full-cylinder points), Collar-Identity symmetrizer bounds, and unconditional $\\delta_{{\\mathrm{{Bessel}},V}}$ continuous far-tail bounds across all five certified Reynolds numbers $\\ReNum_P \\in \\{{2048, 2112, 2176, 2240, 2304\\}}$. All inequalities round strictly outward; $\\tau$ is the exact stored symmetrizer weight and $r^*$ matches Table~\\ref{{tab:branch_summary}}.}}",
         "\\label{tab:shell_coercivity}",

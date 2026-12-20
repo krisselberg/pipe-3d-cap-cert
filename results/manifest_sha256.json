@@ -4,7 +4,7 @@
   "release_tag": "v2.0.0",
   "proof_mode": "100pct_open_cpu_x86_64",
   "self_contained_open_cpu": true,
-  "generated_utc": "2026-12-20T11:52:56Z",
+  "generated_utc": "2026-12-20T19:38:23Z",
   "file_count": 62,
   "exempt_tracked": [
     "results/manifest_sha256.json"
@@ -81,7 +81,7 @@
     },
     "paper/figures/fig1_pipe_hero.pdf": {
       "size_bytes": 431808,
-      "sha256": "a3c9c063c596dcb2e618f625abc0a27c465345c6113d0888f45fc0ebc38ddba3"
+      "sha256": "1ba3eca1293ccb5fa26ffefd398594683076ea62a9fc9e527029f7f7c5243f09"
     },
     "paper/figures/fig1_pipe_hero.png": {
       "size_bytes": 666363,
@@ -89,7 +89,7 @@
     },
     "paper/figures/fig2_pipe_radii_and_branch.pdf": {
       "size_bytes": 38407,
-      "sha256": "76d18d80d176f54295b2e807d5a31e24f3243a7dec63b33072d6f14d54246e87"
+      "sha256": "0793822c76e9bb22bbeffbc6872e9c61811ac77e58b89f0a59d1f129b6af26e5"
     },
     "paper/figures/fig2_pipe_radii_and_branch.png": {
       "size_bytes": 364224,
@@ -97,7 +97,7 @@
     },
     "paper/figures/fig3_pipe_shells_and_margins.pdf": {
       "size_bytes": 48471,
-      "sha256": "a87d3c7c0e8ffe69c0dcfee7eb431811badd44089876615476b474877f32456a"
+      "sha256": "b3d76fe653af3e20724f7f9e4708f8f2acad0d17cc2422cc25d42ebb32199af7"
     },
     "paper/figures/fig3_pipe_shells_and_margins.png": {
       "size_bytes": 296917,
@@ -108,16 +108,16 @@
       "sha256": "35218e375bfb13924662f7a063805a97c3e86c467bc8dce8455c9ba90e284566"
     },
     "paper/manuscript.pdf": {
-      "size_bytes": 1097108,
-      "sha256": "12199aeb326a677142811b737b97a21e31c981b8b7fa17d53a9df8b3de2c9eed"
+      "size_bytes": 1096464,
+      "sha256": "223daeaba613ef9e73f4d024c64a2c665b32d798b319e414d067423bd0dbc789"
     },
     "paper/manuscript.tex": {
-      "size_bytes": 128061,
-      "sha256": "f1a5d2f8a30b93439c57484a17650616465332f050ed06e75d6a72dc06beefa1"
+      "size_bytes": 128084,
+      "sha256": "026fd5d63770b335edb8cdb7c918f46ddcb610b77da8b970501d250468911815"
     },
     "paper/pipe3d_cap_arxiv.tar.gz": {
-      "size_bytes": 558533,
-      "sha256": "8e1ebe7e42c8faf98f570ab1f5ff11c9d2609a32c9193f64a127824d6e70d917"
+      "size_bytes": 558531,
+      "sha256": "4d02cabbf901c7ca32960bec13329be66aa13f3fc6e502219dc9c24463555298"
     },
     "paper/references.bib": {
       "size_bytes": 14538,
@@ -129,11 +129,11 @@
     },
     "paper/tab_branch_summary.tex": {
       "size_bytes": 2853,
-      "sha256": "93ba12655d8bbe33bc9324c756a041221a73b68858c2206f92684b81f1c6603b"
+      "sha256": "fe0470519dfe0b15e8063764dbf8b3c144e46ed67a0decd447926ce741bde367"
     },
     "paper/tab_shell_coercivity.tex": {
       "size_bytes": 4503,
-      "sha256": "65cc396d071848ef6e9c16c72f357417c73c3c4cd0813deb10ac5cd53dfd5be6"
+      "sha256": "c7894ca9df272c73de94d9b121ff2418e3e3151cc879b6b6987dd8d6904cbfc9"
     },
     "reproduce.sh": {
       "size_bytes": 11462,
@@ -201,7 +201,7 @@
     },
     "scripts/make_tables_and_figs.py": {
       "size_bytes": 44340,
-      "sha256": "aca0c0a64639e65f0947a956bb48859d07a7febe2da243bf4f2539dc24e5d842"
+      "sha256": "b216d7d1f37281007d391841876a43e59f4a10060887635ecff0f5dd73598fcf"
     },
     "scripts/run_neg_controls.py": {
       "size_bytes": 42463,
@@ -278,20 +278,20 @@
     "data/u0_Re2240_deg132.npz": "39ebbad3cf5a831b7a9a50dc5501021974a253d90c0d4df8ccdffb2f51b024a6",
     "data/u0_Re2304_deg132.npz": "f6b3e2f8b3fdd853fe8cc01829113014e8dab9f6fc1a45a27f62855edb095658",
     "paper/abstract_plain.txt": "0360c47fd0008ed68e6cc8155357f3eb133e58d10bd69d43b304e67c3ad8c708",
-    "paper/figures/fig1_pipe_hero.pdf": "a3c9c063c596dcb2e618f625abc0a27c465345c6113d0888f45fc0ebc38ddba3",
+    "paper/figures/fig1_pipe_hero.pdf": "1ba3eca1293ccb5fa26ffefd398594683076ea62a9fc9e527029f7f7c5243f09",
     "paper/figures/fig1_pipe_hero.png": "3a22de259c340d4efe4b406c7d34cbe3135e464292aa0318e3b55569a65daec9",
-    "paper/figures/fig2_pipe_radii_and_branch.pdf": "76d18d80d176f54295b2e807d5a31e24f3243a7dec63b33072d6f14d54246e87",
+    "paper/figures/fig2_pipe_radii_and_branch.pdf": "0793822c76e9bb22bbeffbc6872e9c61811ac77e58b89f0a59d1f129b6af26e5",
     "paper/figures/fig2_pipe_radii_and_branch.png": "ff5eea82a5c657ba1584a70c4f6e759cd79ecf3a3b371b8b38644fa0b1eed153",
-    "paper/figures/fig3_pipe_shells_and_margins.pdf": "a87d3c7c0e8ffe69c0dcfee7eb431811badd44089876615476b474877f32456a",
+    "paper/figures/fig3_pipe_shells_and_margins.pdf": "b3d76fe653af3e20724f7f9e4708f8f2acad0d17cc2422cc25d42ebb32199af7",
     "paper/figures/fig3_pipe_shells_and_margins.png": "7b3ea99ce799cdf5af7b7075c6ec95ac02db447fcc51960ce60b74447750eaf2",
     "paper/manuscript.bbl": "35218e375bfb13924662f7a063805a97c3e86c467bc8dce8455c9ba90e284566",
-    "paper/manuscript.pdf": "12199aeb326a677142811b737b97a21e31c981b8b7fa17d53a9df8b3de2c9eed",
-    "paper/manuscript.tex": "f1a5d2f8a30b93439c57484a17650616465332f050ed06e75d6a72dc06beefa1",
-    "paper/pipe3d_cap_arxiv.tar.gz": "8e1ebe7e42c8faf98f570ab1f5ff11c9d2609a32c9193f64a127824d6e70d917",
+    "paper/manuscript.pdf": "223daeaba613ef9e73f4d024c64a2c665b32d798b319e414d067423bd0dbc789",
+    "paper/manuscript.tex": "026fd5d63770b335edb8cdb7c918f46ddcb610b77da8b970501d250468911815",
+    "paper/pipe3d_cap_arxiv.tar.gz": "4d02cabbf901c7ca32960bec13329be66aa13f3fc6e502219dc9c24463555298",
     "paper/references.bib": "aa0b83b5348ad800fe415114ac4ab73822a3d8bc244135db5d72c277af91f514",
     "paper/tab_arb_verification.tex": "0495071bcf7ab4d0f9fe5109ae74f694dea51c1a885c78725e1ab96a2121417d",
-    "paper/tab_branch_summary.tex": "93ba12655d8bbe33bc9324c756a041221a73b68858c2206f92684b81f1c6603b",
-    "paper/tab_shell_coercivity.tex": "65cc396d071848ef6e9c16c72f357417c73c3c4cd0813deb10ac5cd53dfd5be6",
+    "paper/tab_branch_summary.tex": "fe0470519dfe0b15e8063764dbf8b3c144e46ed67a0decd447926ce741bde367",
+    "paper/tab_shell_coercivity.tex": "c7894ca9df272c73de94d9b121ff2418e3e3151cc879b6b6987dd8d6904cbfc9",
     "reproduce.sh": "092459b11c344e06c1861f64841817d658bbddaa37bfd348e4ca1331d4bbc90f",
     "results/arb_precert_constants.json": "e887edc55618a2c59d8b4b960d5d765f2c9b7115afafd79414ccdb1981bf1de7",
     "results/g0_pipe_audit_x86_64.json": "5cee6dd23db7332c32d7c311f9b29fea4cd7d1414eae5bcedc640914711c8324",
@@ -308,7 +308,7 @@
     "scripts/audit_pipe_g0.py": "fc376c56e5209edec6b70b4e24cd1485920e03af35b09a871164d4a03806301e",
     "scripts/diff_rerun_vs_locked.py": "274e68d9214031355eeaf2fed1839d92e36d7660f5f3704980178028d25d8145",
     "scripts/lock_manifest.py": "8b586f365e43cc660dcd9a8770f7356f946a8363f2b26a3aa2a835b7239a0db0",
-    "scripts/make_tables_and_figs.py": "aca0c0a64639e65f0947a956bb48859d07a7febe2da243bf4f2539dc24e5d842",
+    "scripts/make_tables_and_figs.py": "b216d7d1f37281007d391841876a43e59f4a10060887635ecff0f5dd73598fcf",
     "scripts/run_neg_controls.py": "e890e795f8820b9d1c572f0760f302033057c48fad869cef6ca7f2299f61f17e",
     "scripts/verify_paper_numbers.py": "d7dd56de565f8c46d5913a555a178d50050cde92467bb5be8c701482da5cb91e",
     "scripts/verify_pipe_closure_arb.py": "34f6da848e8d1d0598644b6513b814670e5f7a8414b4d523efc04c0b4e6e72d0",
